@@ -620,30 +620,39 @@ pub fn collect_context(
     }
 }
 
-/// Build the ground grid and axes lines.
+/// Build the ground grid (optional) and SketchUp-style axes:
+/// solid positive directions, dashed negative ones, origin dot.
 pub fn push_grid(out: &mut SceneBuffers, cam_dist: f32, show_grid: bool, show_axes: bool) {
-    if !show_grid {
-        return;
-    }
-    // spacing adapts to zoom so the grid stays readable
-    let mut spacing = 1.0f32;
-    while spacing * 120.0 < cam_dist {
-        spacing *= 10.0;
-    }
-    let extent = spacing * 120.0;
-    let mut i = -extent;
-    while i <= extent {
-        let color = [0.72, 0.72, 0.72, 1.0];
-        // x lines (along x)
-        push_line(&mut out.lines, Vec3::new(i, -extent, 0.0), Vec3::new(i, extent, 0.0), color, 1.0);
-        push_line(&mut out.lines, Vec3::new(-extent, i, 0.0), Vec3::new(extent, i, 0.0), color, 1.0);
-        i += spacing;
+    if show_grid {
+        // spacing adapts to zoom so the grid stays readable
+        let mut spacing = 1.0f32;
+        while spacing * 120.0 < cam_dist {
+            spacing *= 10.0;
+        }
+        let extent = spacing * 120.0;
+        let mut i = -extent;
+        while i <= extent {
+            let color = [0.72, 0.72, 0.72, 1.0];
+            // x lines (along x)
+            push_line(&mut out.lines, Vec3::new(i, -extent, 0.0), Vec3::new(i, extent, 0.0), color, 1.0);
+            push_line(&mut out.lines, Vec3::new(-extent, i, 0.0), Vec3::new(extent, i, 0.0), color, 1.0);
+            i += spacing;
+        }
     }
     if show_axes {
-        let e = extent;
-        push_line(&mut out.lines, Vec3::new(-e, 0.0, 0.0), Vec3::new(e, 0.0, 0.0), [0.90, 0.25, 0.20, 1.0], 2.5);
-        push_line(&mut out.lines, Vec3::new(0.0, -e, 0.0), Vec3::new(0.0, e, 0.0), [0.20, 0.75, 0.30, 1.0], 2.5);
-        push_line(&mut out.lines, Vec3::ZERO, Vec3::new(0.0, 0.0, e), [0.25, 0.40, 0.90, 1.0], 2.5);
+        let e = 100_000.0;
+        // SketchUp axis colors: red X (178,0,0), green Y (0,178,0), blue Z (0,0,178)
+        let red = [178.0 / 255.0, 0.0, 0.0, 1.0];
+        let green = [0.0, 178.0 / 255.0, 0.0, 1.0];
+        let blue = [0.0, 0.0, 178.0 / 255.0, 1.0];
+        // solid positive directions
+        push_line(&mut out.lines, Vec3::ZERO, Vec3::new(e, 0.0, 0.0), red, 1.5);
+        push_line(&mut out.lines, Vec3::ZERO, Vec3::new(0.0, e, 0.0), green, 1.5);
+        push_line(&mut out.lines, Vec3::ZERO, Vec3::new(0.0, 0.0, e), blue, 1.5);
+        // dashed negative directions (like SketchUp)
+        push_dashed_line(&mut out.lines, Vec3::new(-e, 0.0, 0.0), Vec3::ZERO, red, 1.0, 3.0, 3.0);
+        push_dashed_line(&mut out.lines, Vec3::new(0.0, -e, 0.0), Vec3::ZERO, green, 1.0, 3.0, 3.0);
+        push_dashed_line(&mut out.lines, Vec3::new(0.0, 0.0, -e), Vec3::ZERO, blue, 1.0, 3.0, 3.0);
     }
 }
 

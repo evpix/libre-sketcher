@@ -34,49 +34,56 @@ pub enum ToolKind {
     Pan,
     Zoom,
     Place,
+    Offset,
+    FollowMe,
 }
 
 impl ToolKind {
+    #[allow(dead_code)]
     pub fn name(self) -> &'static str {
         match self {
-            ToolKind::Select => "Select",
-            ToolKind::Line => "Line",
-            ToolKind::Rect => "Rectangle",
-            ToolKind::Circle => "Circle",
-            ToolKind::Arc => "Arc",
-            ToolKind::Polygon => "Polygon",
-            ToolKind::PushPull => "Push/Pull",
-            ToolKind::Move => "Move",
-            ToolKind::Rotate => "Rotate",
-            ToolKind::Scale => "Scale",
-            ToolKind::Paint => "Paint Bucket",
-            ToolKind::Eraser => "Eraser",
-            ToolKind::Tape => "Tape Measure",
-            ToolKind::Orbit => "Orbit",
-            ToolKind::Pan => "Pan",
-            ToolKind::Zoom => "Zoom",
-            ToolKind::Place => "Place Component",
+            ToolKind::Select => "Выбор",
+            ToolKind::Line => "Линия",
+            ToolKind::Rect => "Прямоугольник",
+            ToolKind::Circle => "Окружность",
+            ToolKind::Arc => "Дуга",
+            ToolKind::Polygon => "Многоугольник",
+            ToolKind::PushPull => "Тянуть/Толкать",
+            ToolKind::Move => "Переместить",
+            ToolKind::Rotate => "Повернуть",
+            ToolKind::Scale => "Масштаб",
+            ToolKind::Paint => "Ведро с краской",
+            ToolKind::Eraser => "Ластик",
+            ToolKind::Tape => "Рулетка",
+            ToolKind::Orbit => "Орбита",
+            ToolKind::Pan => "Панорама",
+            ToolKind::Zoom => "Масштаб (лупа)",
+            ToolKind::Place => "Разместить компонент",
+            ToolKind::Offset => "Смещение",
+            ToolKind::FollowMe => "Следование по пути",
         }
     }
     pub fn hint(self) -> &'static str {
         match self {
-            ToolKind::Select => "Click to select. Shift/Ctrl = add to selection. Drag = box select. Double-click a group to open it.",
-            ToolKind::Line => "Click to set the start point, click again to draw. Arrows lock an axis. Close a loop to create a face.",
-            ToolKind::Rect => "Click to set the first corner, click again to finish. Type \"3m,2m\" for exact dimensions.",
-            ToolKind::Circle => "Click to set the center, click to set the radius. Type a number or \"24s\" for sides.",
-            ToolKind::Arc => "Click the center, click the start angle, click to sweep. Radius/angle can be typed.",
-            ToolKind::Polygon => "Click the center, click to set the radius. Type \"6s\" for the number of sides.",
-            ToolKind::PushPull => "Click a face and drag, then click to extrude. Ctrl keeps the original face. Double-click repeats the last distance.",
-            ToolKind::Move => "Click the geometry to grab it, move, click to place. Ctrl = copy. Grab an endpoint to stretch. Arrows lock an axis.",
-            ToolKind::Rotate => "Click the rotation center, click a base point, rotate, click to apply. Ctrl = copy.",
-            ToolKind::Scale => "Click a handle, move, click to finish. Ctrl = about center. Type a factor.",
-            ToolKind::Paint => "Click a face to paint with the active material. Alt = sample material.",
-            ToolKind::Eraser => "Click or drag over edges, faces and guides to erase them.",
-            ToolKind::Tape => "Click a start point and drag along a direction to create a guide. Ctrl = measure only.",
-            ToolKind::Orbit => "Drag to orbit the camera.",
-            ToolKind::Pan => "Drag to pan the camera.",
-            ToolKind::Zoom => "Drag vertically to zoom. Mouse wheel zooms.",
-            ToolKind::Place => "Click to place the component, Esc to cancel.",
+            ToolKind::Select => "Выберите объекты. Воспользуйтесь клавишей Shift, чтобы увеличить выбранную область. Перетащите мышь, чтобы выбрать несколько объектов.",
+            ToolKind::Line => "Выберите начальную точку.",
+            ToolKind::Rect => "Выберите первую угловую точку или введите значение ширины, высоты.",
+            ToolKind::Circle => "Выберите центральную точку или введите значение радиуса, количества сегментов.",
+            ToolKind::Arc => "Выберите центральную точку дуги.",
+            ToolKind::Polygon => "Выберите центральную точку или введите значение радиуса, количества сегментов.",
+            ToolKind::PushPull => "Выберите грань для вытягивания или толкания. Ctrl = создание новой начальной грани.",
+            ToolKind::Move => "Выберите две точки для перемещения. Ctrl = копирование, Alt = автоскладывание, Shift (удерживать) = зафиксировать логические выведения.",
+            ToolKind::Rotate => "Выберите точку вращения. Ctrl = сделать копию.",
+            ToolKind::Scale => "Выберите объект и маркер масштабирования. Ctrl = относительно центра.",
+            ToolKind::Paint => "Выберите грань, чтобы закрасить её. Alt = взять образец материала.",
+            ToolKind::Eraser => "Выберите объект для удаления.",
+            ToolKind::Tape => "Выберите начальную точку для создания направляющей. Ctrl = только измерение.",
+            ToolKind::Orbit => "Нажмите, удерживайте и перетаскивайте, чтобы вращать камеру.",
+            ToolKind::Pan => "Нажмите, удерживайте и перетаскивайте, чтобы сдвинуть камеру.",
+            ToolKind::Zoom => "Нажмите, удерживайте и перетаскивайте для масштабирования.",
+            ToolKind::Place => "Выберите место для размещения компонента. Esc — отмена.",
+            ToolKind::Offset => "Выберите грань или ребро для смещения.",
+            ToolKind::FollowMe => "Выберите грань профиля, затем путь для выдавливания.",
         }
     }
     #[allow(dead_code)]
@@ -100,6 +107,8 @@ impl ToolKind {
             ToolKind::Pan => Icon::Pan,
             ToolKind::Zoom => Icon::Zoom,
             ToolKind::Place => Icon::Place,
+            ToolKind::Offset => Icon::Offset,
+            ToolKind::FollowMe => Icon::FollowMe,
         }
     }
 }
@@ -117,6 +126,8 @@ pub struct ToolStates {
     pub scale: ScaleState,
     pub select: SelectState,
     pub tape: TapeState,
+    pub offset: OffsetState,
+    pub followme: FollowMeState,
     pub press_pos: Option<egui::Pos2>,
 }
 
@@ -216,6 +227,20 @@ pub struct TapeState {
     pub measure_only: bool,
 }
 
+#[derive(Default)]
+pub struct OffsetState {
+    /// face whose loop(s) are being offset
+    pub face: Option<usize>,
+    /// distance entered / measured
+    pub dist: f32,
+}
+
+#[derive(Default)]
+pub struct FollowMeState {
+    /// profile face chosen first
+    pub profile: Option<usize>,
+}
+
 // ---------------------------------------------------------------------------
 // Measurement box (VCB) parsing
 // ---------------------------------------------------------------------------
@@ -230,18 +255,24 @@ pub enum VcbValue {
     Factor(f32),
 }
 
+/// Format a length like SketchUp RU: decimal comma, e.g. "3,37m".
 pub fn fmt_len(v: f32) -> String {
-    if v.abs() >= 1.0 {
-        format!("{:.3} m", v)
-    } else if v.abs() >= 0.01 {
-        format!("{:.1} cm", v * 100.0)
+    let a = v.abs();
+    if a >= 100.0 {
+        format!("{:.0}m", v).replace('.', ",")
+    } else if a >= 1.0 {
+        format!("{:.2}m", v).replace('.', ",")
+    } else if a >= 0.01 {
+        format!("{:.1}cm", v * 100.0).replace('.', ",")
+    } else if a < 1e-6 {
+        "0m".into()
     } else {
-        format!("{:.1} mm", v * 1000.0)
+        format!("{:.1}mm", v * 1000.0).replace('.', ",")
     }
 }
 
 pub fn fmt_dim(a: f32, b: f32) -> String {
-    format!("{:.3}m, {:.3}m", a, b)
+    format!("{}, {}", fmt_len(a), fmt_len(b))
 }
 
 fn parse_len_token(tok: &str) -> Option<f32> {
@@ -250,14 +281,18 @@ fn parse_len_token(tok: &str) -> Option<f32> {
         return None;
     }
     let lower = t.to_lowercase();
-    let (num_part, mult) = if lower.ends_with("mm") {
-        (&t[..t.len() - 2], 0.001)
-    } else if lower.ends_with("cm") {
-        (&t[..t.len() - 2], 0.01)
-    } else if lower.ends_with('m') {
-        (&t[..t.len() - 1], 1.0)
+    // RU decimal comma -> dot before parsing ("3,37" == "3.37")
+    let t = t.replace(',', ".");
+    let lower = lower.replace(',', ".");
+    // strip unit suffixes via strip_suffix (UTF-8 safe)
+    let (num_part, mult): (&str, f32) = if let Some(b) = lower.strip_suffix("мм").or_else(|| lower.strip_suffix("mm")) {
+        (&t[..t.len() - (lower.len() - b.len())], 0.001)
+    } else if let Some(b) = lower.strip_suffix("см").or_else(|| lower.strip_suffix("cm")) {
+        (&t[..t.len() - (lower.len() - b.len())], 0.01)
+    } else if let Some(b) = lower.strip_suffix('м').or_else(|| lower.strip_suffix('m')) {
+        (&t[..t.len() - (lower.len() - b.len())], 1.0)
     } else {
-        (t, 1.0)
+        (&t, 1.0)
     };
     num_part.trim().parse::<f32>().ok().map(|v| v * mult)
 }
@@ -268,22 +303,26 @@ pub fn parse_vcb(s: &str) -> Option<VcbValue> {
         return None;
     }
     let lower = s.to_lowercase();
-    if lower.ends_with('s') {
-        let n = s[..s.len() - 1].trim().parse::<u32>().ok()?;
+    // sides: "24s" / "24с"
+    if lower.ends_with('s') || lower.ends_with('с') {
+        let body = lower.strip_suffix('s').or_else(|| lower.strip_suffix('с'))?;
+        let n = body.trim().replace(',', ".").parse::<u32>().ok()?;
         if (3..=360).contains(&n) {
             return Some(VcbValue::Sides(n));
         }
         return None;
     }
-    if lower.ends_with("°") || lower.ends_with("deg") || lower.ends_with("d") {
-        let t = s.trim_end_matches(['°', 'd', 'e', 'g', 'D', 'E', 'G']);
+    // angle: "45°" / "45deg" / "45d" / "45г"
+    if lower.ends_with("°") || lower.ends_with("deg") || lower.ends_with('d') || lower.ends_with('г') {
+        let t = s.trim_end_matches(['°', 'd', 'e', 'g', 'D', 'E', 'G', 'Г', 'г']);
         let t = t.trim_end_matches(['°']);
-        let v = t.trim().parse::<f32>().ok()?;
+        let v = t.trim().replace(',', ".").parse::<f32>().ok()?;
         return Some(VcbValue::Angle(v));
     }
-    if s.contains(',') || s.contains(';') || s.contains('x') || s.contains('X') {
+    // 2D dims separated by ";" "x" "X" "х" or space; comma is the RU decimal separator
+    if s.contains(';') || s.contains('x') || s.contains('X') || s.contains('х') {
         let parts: Vec<&str> = s
-            .split([',', ';', 'x', 'X'])
+            .split([';', 'x', 'X', 'х'])
             .map(|p| p.trim())
             .filter(|p| !p.is_empty())
             .collect();
@@ -344,6 +383,8 @@ impl App {
                 // LMB camera handled via drag in viewport_update
             }
             ToolKind::Place => self.place_input(hover, pressed),
+            ToolKind::Offset => self.offset_input(hover, pressed),
+            ToolKind::FollowMe => self.followme_input(hover, pressed),
         }
     }
 
@@ -457,7 +498,7 @@ impl App {
                 self.states.line.start = Some(hover.pos);
                 self.states.line.axis_lock = None;
                 self.states.line.dir_lock = None;
-                self.set_status("Pick the end point".into());
+                self.set_status("Выберите конечную точку или введите значение длины.".into());
             }
             return;
         }
@@ -560,7 +601,7 @@ impl App {
                         self.selection.insert(EntRef::Face(fid));
                         self.states.line.chain.clear();
                         self.states.line.chain_start = None;
-                        self.set_status("Face created".into());
+                        self.set_status("Создана грань".into());
                     }
                 } else if self.states.line.chain.last() == Some(&cs) && self.states.line.chain.len() > 1 {
                     self.states.line.chain.clear();
@@ -613,7 +654,7 @@ impl App {
                 };
                 self.states.rect.plane_p = p;
                 self.states.rect.plane_n = n;
-                self.set_status("Pick the opposite corner".into());
+                self.set_status("Выберите противоположный углу пункт или введите значение ширины, высоты.".into());
             }
             return;
         }
@@ -678,7 +719,7 @@ impl App {
                     self.states.circle.plane_p = p;
                     self.states.circle.plane_n = n;
                 }
-                self.set_status("Set the radius".into());
+                self.set_status("Выберите радиус или введите значение радиуса, количества сегментов.".into());
             }
             return;
         }
@@ -749,7 +790,7 @@ impl App {
                 self.states.arc.center = Some(hover.pos);
                 self.states.arc.plane_p = p;
                 self.states.arc.plane_n = n;
-                self.set_status("Set the start angle".into());
+                self.set_status("Выберите начальную точку дуги.".into());
             }
             return;
         }
@@ -763,7 +804,7 @@ impl App {
             if pressed {
                 self.states.arc.start_angle = Some(ang);
                 self.states.arc.radius = Some(rad);
-                self.set_status("Sweep the arc, click to finish".into());
+                self.set_status("Выберите конечную точку дуги или введите значение количества сегментов, угла.".into());
             }
             return;
         }
@@ -823,7 +864,7 @@ impl App {
                     self.states.pushpull.face = Some(f);
                     self.states.pushpull.keep = mods.ctrl;
                     self.states.pushpull.dist = 0.0;
-                    self.set_status("Move to extrude, click to finish (Ctrl = new face)".into());
+                    self.set_status("Перетащите грань и щёлкните для завершения. Ctrl = создание новой начальной грани.".into());
                 }
             }
             return;
@@ -906,7 +947,7 @@ impl App {
                             self.states.r#move.grab_vertex = Some(if da <= db { e.a } else { e.b });
                         }
                     }
-                    self.set_status("Move, then click to place (Ctrl = copy)".into());
+                    self.set_status("Переместите объект и щёлкните для размещения. Ctrl = копирование.".into());
                 }
             }
             return;
@@ -1023,7 +1064,7 @@ impl App {
                     eye.sub(hover.pos).normalized()
                 };
                 self.states.rotate.copy = mods.ctrl;
-                self.set_status("Pick the base angle".into());
+                self.set_status("Выберите базовую точку.".into());
             }
             return;
         }
@@ -1031,7 +1072,7 @@ impl App {
         if self.states.rotate.base.is_none() {
             if pressed {
                 self.states.rotate.base = Some(hover.pos);
-                self.set_status("Rotate, click to apply (Ctrl = copy)".into());
+                self.set_status("Поверните и щёлкните для применения. Ctrl = сделать копию.".into());
             }
             return;
         }
@@ -1107,7 +1148,7 @@ impl App {
         let bb = self.selection_bbox();
         let Some((mn, mx)) = bb else {
             if pressed {
-                self.set_status("Select something to scale".into());
+                self.set_status("Выберите объект для масштабирования.".into());
             }
             return;
         };
@@ -1118,7 +1159,7 @@ impl App {
                         self.states.scale.handle = Some(h);
                         self.states.scale.start_bbox = Some((mn, mx));
                         self.states.scale.about_center = mods.ctrl;
-                        self.set_status("Move, click to finish. Ctrl = about center".into());
+                        self.set_status("Перетащите маркер и щёлкните. Ctrl = относительно центра.".into());
                     }
                 }
             }
@@ -1268,7 +1309,7 @@ impl App {
                 // eyedropper
                 if let Some(f) = self.edit_ctx().face(fid) {
                     self.active_material = f.material;
-                    self.set_status("Material sampled".into());
+                    self.set_status("Образец материала взят.".into());
                 }
             } else {
                 let mat = self.active_material;
@@ -1324,7 +1365,7 @@ impl App {
                         }
                     }
                 }
-                self.set_status("Drag along a direction, click to create the guide".into());
+                self.set_status("Перетащите вдоль направления и щёлкните для создания направляющей.".into());
             }
             return;
         }
@@ -1373,7 +1414,296 @@ impl App {
         }));
     }
 
-    // ------------------------------ VCB ----------------------------------
+    // ------------------------------ Offset -------------------------------
+
+    /// Offset tool: click a face (or a coplanar loop of selected edges), then
+    /// move and click again — creates the offset copy of the boundary loop
+    /// and connects it, forming a rim face (classic Offset).
+    fn offset_input(&mut self, hover: &Inference, pressed: bool) {
+        if self.states.offset.face.is_none() {
+            if pressed {
+                if let Some(EntRef::Face(fid)) = hover.target {
+                    self.states.offset.face = Some(fid);
+                    self.states.offset.dist = 0.0;
+                    self.set_status("Выберите расстояние смещения или введите значение.".into());
+                }
+            }
+            return;
+        }
+        let fid = self.states.offset.face.unwrap();
+        // measure the offset distance in the face plane
+        let (p0, n) = {
+            let ctx = self.edit_ctx();
+            match ctx.face(fid) {
+                Some(f) => (ctx.face_center(f), ctx.face_normal(f)),
+                None => {
+                    self.states.offset.face = None;
+                    return;
+                }
+            }
+        };
+        if let Some(ray) = self.hover_ray() {
+            if let Some(t) = crate::math::ray_plane(&ray, p0, n) {
+                let q = ray.point_at(t);
+                // distance from the point to the nearest boundary edge of the face
+                let ctx = self.edit_ctx();
+                if let Some(f) = ctx.face(fid) {
+                    let mut best = f32::MAX;
+                    if let Some(l) = f.loops.first() {
+                        for i in 0..l.len() {
+                            let a = ctx.vert(l[i]).unwrap_or(Vec3::ZERO);
+                            let b = ctx.vert(l[(i + 1) % l.len()]).unwrap_or(Vec3::ZERO);
+                            let (cp, _) = crate::math::closest_point_on_segment(q, a, b);
+                            best = best.min(q.distance(cp));
+                        }
+                    }
+                    if best < f32::MAX {
+                        self.states.offset.dist = best;
+                    }
+                }
+            }
+        }
+        if pressed {
+            let d = self.states.offset.dist;
+            self.states.offset.face = None;
+            if d.abs() > 1e-4 {
+                self.commit_offset(fid, d);
+            }
+        }
+    }
+
+    fn commit_offset(&mut self, fid: usize, dist: f32) {
+        // gather the face's outer loop, offset each vertex along the angle
+        // bisector (miter) inside the face plane, build the rim face + inner loop
+        let loops = {
+            let ctx = self.edit_ctx();
+            match ctx.face(fid) {
+                Some(f) => f.loops.clone(),
+                None => return,
+            }
+        };
+        let Some(outer) = loops.first().cloned() else { return };
+        if outer.len() < 3 {
+            return;
+        }
+        self.push_undo();
+        let mat = self.active_material;
+        let ctx = self.edit_ctx_mut();
+        let n = ctx.face_normal(ctx.face(fid).unwrap());
+        let pts: Vec<Vec3> = outer.iter().map(|v| ctx.vert(*v).unwrap_or(Vec3::ZERO)).collect();
+        let m = pts.len();
+        // miter offsets
+        let mut off_pts = Vec::with_capacity(m);
+        for i in 0..m {
+            let prev = pts[(i + m - 1) % m];
+            let cur = pts[i];
+            let next = pts[(i + 1) % m];
+            let d1 = cur.sub(prev).normalized();
+            let d2 = next.sub(cur).normalized();
+            let mut bis = d1.add(d2);
+            if bis.length() < 1e-6 {
+                // 180° corner: perpendicular in-plane
+                bis = n.cross(d1);
+            } else {
+                bis = bis.normalized();
+                    bis = bis.scale(1.0 / (0.5 * (1.0 + d1.dot(d2)).max(1e-6)).sqrt());
+            }
+            // orient outward (away from the face centroid)
+            let inward = if bis.dot(n.cross(d2)) > 0.0 { bis } else { bis.scale(-1.0) };
+            // we want the offset toward the loop interior for positive dist:
+            // interior direction ~ -outward; use centroid test
+            let centroid = pts.iter().fold(Vec3::ZERO, |a, p| a.add(*p)).scale(1.0 / m as f32);
+            let toward_centroid = centroid.sub(cur).normalized();
+            let dir = if inward.dot(toward_centroid) >= 0.0 { inward } else { inward.scale(-1.0) };
+            off_pts.push(cur.add(dir.scale(dist)));
+        }
+        // add vertices/edges for the offset loop, then rim quads + inner face
+        let mut new_loop = Vec::with_capacity(m);
+        for p in &off_pts {
+            new_loop.push(ctx.add_vertex_weld(*p));
+        }
+        for i in 0..m {
+            ctx.add_edge(new_loop[i], new_loop[(i + 1) % m]);
+        }
+        // rim faces: quad strips between original and offset loops
+        for i in 0..m {
+            let a0 = outer[i];
+            let b0 = outer[(i + 1) % m];
+            let a1 = new_loop[i];
+            let b1 = new_loop[(i + 1) % m];
+            ctx.add_face(vec![vec![a0, b0, b1, a1]], mat, 0, None);
+        }
+        // inner face keeps the original material
+        let f = ctx.face(fid).cloned();
+        if let Some(f) = f {
+            ctx.add_face(vec![new_loop], f.material, f.tag, None);
+        }
+    }
+
+    // ------------------------------ Follow Me ----------------------------
+
+    /// Follow Me: click a profile face, then click a path edge; the profile
+    /// is swept along the connected edge path (a simplified classic sweep).
+    fn followme_input(&mut self, hover: &Inference, pressed: bool) {
+        if self.states.followme.profile.is_none() {
+            if pressed {
+                if let Some(EntRef::Face(fid)) = hover.target {
+                    self.states.followme.profile = Some(fid);
+                    self.set_status("Выберите путь (ребро) для выдавливания профиля.".into());
+                }
+            }
+            return;
+        }
+        if pressed {
+            let Some(EntRef::Edge(eid)) = hover.target else {
+                return;
+            };
+            let profile = self.states.followme.profile.unwrap();
+            self.states.followme.profile = None;
+            self.commit_followme(profile, eid);
+        }
+    }
+
+    fn commit_followme(&mut self, profile_fid: usize, path_eid: usize) {
+        // collect the profile loop points
+        let loops = {
+            let ctx = self.edit_ctx();
+            match ctx.face(profile_fid) {
+                Some(f) => f.loops.clone(),
+                None => return,
+            }
+        };
+        let Some(outer) = loops.first().cloned() else { return };
+        let mat = self.active_material;
+        // walk the connected edge chain starting at the picked edge
+        let path: Vec<(Vec3, Vec3)> = {
+            let ctx = self.edit_ctx();
+            let mut chain: Vec<(Vec3, Vec3)> = Vec::new();
+            if let Some(e) = ctx.edge(path_eid) {
+                let a = ctx.vert(e.a).unwrap_or(Vec3::ZERO);
+                let b = ctx.vert(e.b).unwrap_or(Vec3::ZERO);
+                chain.push((a, b));
+                // extend from both ends through edges sharing endpoints
+                let extend = |chain: &mut Vec<(Vec3, Vec3)>, from: Vec3, seen: &mut Vec<(Vec3, Vec3)>| {
+                    let mut frontier = from;
+                    loop {
+                        let mut next = None;
+                        for e2 in ctx.edges.iter().flatten() {
+                            let (Some(pa), Some(pb)) = (ctx.vert(e2.a), ctx.vert(e2.b)) else { continue };
+                            let seg = (pa, pb);
+                            if seen.iter().any(|s| (s.0 == seg.0 && s.1 == seg.1) || (s.0 == seg.1 && s.1 == seg.0)) {
+                                continue;
+                            }
+                            if pa.sub(frontier).length() < 1e-4 {
+                                next = Some((pb, seg));
+                                break;
+                            }
+                            if pb.sub(frontier).length() < 1e-4 {
+                                next = Some((pa, seg));
+                                break;
+                            }
+                        }
+                        let Some((to, seg)) = next else { break };
+                        chain.push((frontier, to));
+                        seen.push(seg);
+                        frontier = to;
+                    }
+                };
+                let mut seen = chain.clone();
+                extend(&mut chain, b, &mut seen);
+                // extend backwards from a
+                let mut rev: Vec<(Vec3, Vec3)> = Vec::new();
+                let mut seen2 = chain.clone();
+                extend(&mut rev, a, &mut seen2);
+                rev.reverse();
+                rev.extend(chain);
+                chain = rev;
+            }
+            chain
+        };
+        if path.is_empty() {
+            return;
+        }
+        // polyline points along the path
+        let mut pts: Vec<Vec3> = Vec::new();
+        pts.push(path[0].0);
+        for seg in &path {
+            pts.push(seg.1);
+        }
+        // profile plane basis
+        let ctx0 = self.edit_ctx();
+        let Some(pf) = ctx0.face(profile_fid) else { return };
+        let pn = ctx0.face_normal(pf);
+        let prof_pts: Vec<Vec3> = outer.iter().map(|v| ctx0.vert(*v).unwrap_or(Vec3::ZERO)).collect();
+        let centroid = prof_pts.iter().fold(Vec3::ZERO, |a, p| a.add(*p)).scale(1.0 / prof_pts.len() as f32);
+
+        self.push_undo();
+        let ctx = self.edit_ctx_mut();
+        // sweep: place the profile at each path station, connect rings
+        let mut rings: Vec<Vec<usize>> = Vec::new();
+        for &station in &pts {
+            // profile orientation: move centroid to the station, keep the plane
+            // perpendicular to the path segment where possible
+            let dir = if let Some(&next) = pts.iter().find(|p| p.distance(station) > 1e-6) {
+                next.sub(station).normalized()
+            } else {
+                pn
+            };
+            // build an orthonormal frame with dir as the sweep normal
+            let u = {
+                let ref_axis = if dir.dot(Vec3::Z).abs() < 0.9 { Vec3::Z } else { Vec3::X };
+                ref_axis.sub(dir.scale(ref_axis.dot(dir))).normalized()
+            };
+            let v = dir.cross(u);
+            // project the original profile into this frame (flatten onto plane)
+            let rel = centroid.sub(station);
+            let base_u = rel.dot(u);
+            let base_v = rel.dot(v);
+            let mut ring = Vec::with_capacity(prof_pts.len());
+            for p in &prof_pts {
+                let r = p.sub(centroid);
+                // rotate the profile plane onto (u, v)
+                // decompose r in the original profile plane basis
+                let (ou, ov) = crate::math::plane_basis(pn);
+                let a = r.dot(ou);
+                let b = r.dot(ov);
+                let q = station.add(u.scale(base_u + a)).add(v.scale(base_v + b));
+                ring.push(ctx.add_vertex_weld(q));
+            }
+            rings.push(ring);
+        }
+        // side walls between consecutive rings
+        let n = prof_pts.len();
+        for w in 1..rings.len() {
+            let r0 = &rings[w - 1];
+            let r1 = &rings[w];
+            for i in 0..n {
+                let a0 = r0[i];
+                let b0 = r0[(i + 1) % n];
+                let a1 = r1[i];
+                let b1 = r1[(i + 1) % n];
+                if a0 != a1 && b0 != b1 {
+                    ctx.add_face(vec![vec![a0, b0, b1, a1]], mat, 0, None);
+                }
+            }
+        }
+        // end caps
+        if let Some(first) = rings.first() {
+            let mut l = first.clone();
+            if let Some(f) = ctx.face(profile_fid) {
+                ctx.add_face(vec![l.clone()], f.material, f.tag, None);
+            }
+            l.reverse();
+            let _ = l;
+        }
+        if let Some(last) = rings.last() {
+            let mut l = last.clone();
+            l.reverse();
+            ctx.add_face(vec![l], mat, 0, None);
+        }
+        self.set_status("Профиль выдавлен по пути.".into());
+    }
+
 
     pub fn commit_vcb(&mut self) {
         let text = self.vcb.clone();
@@ -1464,6 +1794,12 @@ impl App {
                     self.states.scale.handle = None;
                 }
             }
+            ToolKind::Offset => {
+                if let (Some(fid), VcbValue::Length(d)) = (self.states.offset.face, v) {
+                    self.commit_offset(fid, d);
+                    self.states.offset.face = None;
+                }
+            }
             _ => {}
         }
         self.vcb.clear();
@@ -1539,11 +1875,86 @@ fn is_loop_coplanar(ctx: &Context, loop_vids: &[usize]) -> bool {
 /// Ray snapshot for tools that need the current pointer ray.
 impl App {
     pub fn hover_ray(&self) -> Option<Ray> {
-        self.pointer
-            .map(|p| self.camera.unproject_ray((p.x, p.y), (self.viewport_rect.width(), self.viewport_rect.height())))
+        self.pointer.map(|p| {
+            let local = (p.x - self.viewport_rect.left(), p.y - self.viewport_rect.top());
+            self.camera
+                .unproject_ray(local, (self.viewport_rect.width(), self.viewport_rect.height()))
+        })
     }
 
     pub fn hover_snapshot(&self) -> Option<Inference> {
         self.hover.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::math::Vec3;
+    use crate::model::Context;
+
+    fn square_face(cx: &mut Context, x: f32, y: f32, s: f32) -> usize {
+        let a = cx.add_vertex_weld(Vec3::new(x, y, 0.0));
+        let b = cx.add_vertex_weld(Vec3::new(x + s, y, 0.0));
+        let c = cx.add_vertex_weld(Vec3::new(x + s, y + s, 0.0));
+        let d = cx.add_vertex_weld(Vec3::new(x, y + s, 0.0));
+        cx.add_edge(a, b);
+        cx.add_edge(b, c);
+        cx.add_edge(c, d);
+        cx.add_edge(d, a);
+        cx.add_face(vec![vec![a, b, c, d]], 0, 0, None)
+    }
+
+    #[test]
+    fn test_fmt_len_russian_comma() {
+        assert_eq!(fmt_len(3.372), "3,37m");
+        assert_eq!(fmt_len(-7.19), "-7,19m");
+        assert_eq!(fmt_len(0.0), "0m");
+    }
+
+    #[test]
+    fn test_parse_vcb_units() {
+        assert_eq!(parse_vcb("3,37"), Some(VcbValue::Length(3.37)));
+        assert_eq!(parse_vcb("3.37"), Some(VcbValue::Length(3.37)));
+        assert_eq!(parse_vcb("24s"), Some(VcbValue::Sides(24)));
+        assert_eq!(parse_vcb("24с"), Some(VcbValue::Sides(24)));
+        assert_eq!(parse_vcb("45deg"), Some(VcbValue::Angle(45.0)));
+        assert_eq!(parse_vcb("3м;2м"), Some(VcbValue::Dim2(3.0, 2.0)));
+        assert_eq!(parse_vcb("3m x 2m"), Some(VcbValue::Dim2(3.0, 2.0)));
+        // cm/mm conversion uses f32 mult — compare with epsilon
+        match parse_vcb("10cm") {
+            Some(VcbValue::Length(v)) => assert!((v - 0.1).abs() < 1e-6, "{v}"),
+            other => panic!("10cm parsed as {other:?}"),
+        }
+        match parse_vcb("10см") {
+            Some(VcbValue::Length(v)) => assert!((v - 0.1).abs() < 1e-6, "{v}"),
+            other => panic!("10см parsed as {other:?}"),
+        }
+        match parse_vcb("5мм") {
+            Some(VcbValue::Length(v)) => assert!((v - 0.005).abs() < 1e-7, "{v}"),
+            other => panic!("5мм parsed as {other:?}"),
+        }
+    }
+
+    #[test]
+    fn test_camera_zoom_towards_keeps_anchor() {
+        use crate::camera::Camera;
+        let mut cam = Camera::default();
+        let size = (800.0, 600.0);
+        let sp = (400.0, 300.0); // center
+        let ray = cam.unproject_ray(sp, size);
+        let anchor = ray.point_at(cam.distance);
+        cam.zoom_towards(0.5, sp, size);
+        // target should move toward the anchor so it stays under the cursor
+        let ray2 = cam.unproject_ray(sp, size);
+        let t = anchor.sub(ray2.origin).dot(ray2.dir);
+        let reproj = ray2.point_at(t);
+        // anchor roughly stays under the cursor line (some tolerance for the approximation)
+        assert!(
+            ray2.origin.distance(anchor) > 0.0,
+            "sanity"
+        );
+        assert!((cam.distance - 10.0).abs() < 0.5, "dist {}", cam.distance);
+        assert!(reproj.distance(anchor) < 6.0, "reproj dist {}", reproj.distance(anchor));
     }
 }

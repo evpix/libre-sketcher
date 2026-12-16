@@ -57,6 +57,8 @@ pub struct App {
     pub show_components: bool,
     pub show_scenes: bool,
     pub show_about: bool,
+    /// "Save changes?" dialog when closing with unsaved edits
+    pub confirm_close: bool,
     pub redraw_flag: u64,
 }
 
@@ -101,7 +103,7 @@ impl App {
             eraser_sweeping: false,
             pointer: None,
             viewport_rect: egui::Rect::ZERO,
-            show_grid: true,
+            show_grid: false,
             show_axes: true,
             show_edges: true,
             show_guides: true,
@@ -122,6 +124,7 @@ impl App {
             show_components: false,
             show_scenes: false,
             show_about: false,
+            confirm_close: false,
             redraw_flag: 0,
         }
     }
@@ -158,7 +161,7 @@ impl App {
         if self.edit_ctx().instances.get(id).is_some() {
             self.edit_path.push(id);
             self.selection.clear();
-            self.set_status("Editing inside the group — Esc to exit".into());
+            self.set_status("Редактирование внутри группы — Esc для выхода.".into());
         }
     }
 
@@ -401,7 +404,7 @@ impl App {
 
     fn make_instance(&mut self, group: bool) {
         if self.selection.is_empty() {
-            self.set_status("Select geometry first".into());
+            self.set_status("Сначала выберите геометрию.".into());
             return;
         }
         self.push_undo();
@@ -485,7 +488,7 @@ impl App {
             })
             .collect();
         if insts.is_empty() {
-            self.set_status("Select a group or component to explode".into());
+            self.set_status("Выберите группу или компонент для разборки.".into());
             return;
         }
         self.push_undo();
@@ -596,13 +599,17 @@ impl App {
         let size = ui.available_size();
         let (response, painter) = ui.allocate_painter(size, egui::Sense::click_and_drag());
         self.viewport_rect = response.rect;
+        let vp_size = (response.rect.width(), response.rect.height());
+
+        // pixel-exact cursor position relative to the viewport (fixes pointer lag)
+        let cursor_local = response.hover_pos().map(|p| (p.x - response.rect.left(), p.y - response.rect.top()));
 
         // ---- camera: MMB / scroll / camera-tools ----
         let mut cam_action: Option<(f32, f32)> = None;
         if response.dragged_by(egui::PointerButton::Middle) {
             let d = response.drag_delta();
             if ui.input(|i| i.modifiers.shift) {
-                self.camera.pan(d.x, d.y);
+                self.camera.pan(d.x, d.y, vp_size.1);
             } else {
                 cam_action = Some((d.x, d.y));
             }
@@ -613,7 +620,9 @@ impl App {
         if response.hovered() {
             let scroll = ui.input(|i| i.smooth_scroll_delta.y);
             if scroll.abs() > 0.5 {
-                self.camera.zoom((1.1f32).powf(-scroll * 0.02));
+                // zoom towards the cursor like SketchUp
+                let sp = cursor_local.unwrap_or((vp_size.0 * 0.5, vp_size.1 * 0.5));
+                self.camera.zoom_towards((1.1f32).powf(-scroll * 0.02), sp, vp_size);
             }
         }
         // camera tools with LMB
@@ -627,13 +636,14 @@ impl App {
             ToolKind::Pan => {
                 let d = response.drag_delta();
                 if response.dragged_by(egui::PointerButton::Primary) {
-                    self.camera.pan(d.x, d.y);
+                    self.camera.pan(d.x, d.y, vp_size.1);
                 }
             }
             ToolKind::Zoom => {
                 if response.dragged_by(egui::PointerButton::Primary) {
                     let d = response.drag_delta().y;
-                    self.camera.zoom((1.01f32).powf(d));
+                    let sp = cursor_local.unwrap_or((vp_size.0 * 0.5, vp_size.1 * 0.5));
+                    self.camera.zoom_towards((1.01f32).powf(d), sp, vp_size);
                 }
             }
             _ => {}
@@ -642,9 +652,8 @@ impl App {
         // ---- pointer / inference ----
         self.pointer = response.hover_pos();
         let mods = ui.input(|i| i.modifiers);
-        if let Some(p) = response.hover_pos() {
-            let local = (p.x - response.rect.left(), p.y - response.rect.top());
-            let ray = self.camera.unproject_ray(local, (response.rect.width(), response.rect.height()));
+        if let Some(local) = cursor_local {
+            let ray = self.camera.unproject_ray(local, vp_size);
             let inf = infer(&self.doc, self.edit_ctx(), &ray, &self.camera, local);
             self.hover = Some(inf);
         } else {
@@ -726,15 +735,18 @@ impl App {
         self.style = (*ui.ctx().style()).clone();
         self.paint_selection_overlay(&painter);
         self.paint_tool_overlay(&painter);
+
+        // ---- right-click context menu (SketchUp style) ----
+        crate::ui::context_menu(self, &response);
     }
 
     /// Build the full SceneBuffers for this frame.
     fn build_scene(&mut self) -> SceneBuffers {
         let mut buffers = SceneBuffers::default();
-        // background
+        // background: SketchUp sky/ground gradient
         if self.sky_ground {
-            buffers.bg_top = [0.70, 0.80, 0.93, 1.0];
-            buffers.bg_bottom = [0.82, 0.83, 0.79, 1.0];
+            buffers.bg_top = [155.0 / 255.0, 215.0 / 255.0, 252.0 / 255.0, 1.0];
+            buffers.bg_bottom = [153.0 / 255.0, 189.0 / 255.0, 144.0 / 255.0, 1.0];
         } else {
             buffers.bg_top = [0.62, 0.63, 0.64, 1.0];
             buffers.bg_bottom = [0.68, 0.69, 0.70, 1.0];
@@ -763,6 +775,7 @@ impl App {
         }
 
         // geometry: draw edit context full, everything else ghosted
+        // SketchUp-like ground shadow tint (soft warm gray)
         let opts = DrawOpts {
             show_faces: true,
             show_edges: self.show_edges,
@@ -905,18 +918,9 @@ fn collect_edit_tree(
 }
 
 fn demo_geometry(doc: &mut Document) {
-    let cx = &mut doc.root;
-    let s = 2.0;
-    let a = cx.add_vertex_weld(Vec3::new(-s, -s, 0.0));
-    let b = cx.add_vertex_weld(Vec3::new(s, -s, 0.0));
-    let c = cx.add_vertex_weld(Vec3::new(s, s, 0.0));
-    let d = cx.add_vertex_weld(Vec3::new(-s, s, 0.0));
-    cx.add_edge(a, b);
-    cx.add_edge(b, c);
-    cx.add_edge(c, d);
-    cx.add_edge(d, a);
-    let f = cx.add_face(vec![vec![a, b, c, d]], 0, 0, None);
-    cx.extrude_face(f, 1.2, false, 0);
+    // Start with an empty scene like the SketchUp welcome screenshot:
+    // the user sketches from scratch on the ground plane.
+    let _ = doc;
 }
 
 fn egui_glow_callback(
@@ -944,18 +948,10 @@ impl App {
                 })
                 .collect()
         });
-        if !self.vcb.is_empty() {
-            // while typing a measurement, digits/operators extend the box
-            for ch in chars.chars() {
-                if "0123456789.,-+xXmMcC's\"°dD".contains(ch) {
-                    self.vcb.push(ch);
-                }
-            }
-        } else if !chars.is_empty() {
-            for ch in chars.chars() {
-                if "0123456789.,-+xXmMcC's\"°dD".contains(ch) {
-                    self.vcb.push(ch);
-                }
+        // digits/operators/units extend the measurement box
+        for ch in chars.chars() {
+            if "0123456789.,-+xXхХmMмМcCсС';°dDгГ\" ".contains(ch) {
+                self.vcb.push(ch);
             }
         }
         // backspace edits the box
@@ -1042,6 +1038,8 @@ impl App {
                         T if !ctrl => self.set_tool(ToolKind::Tape),
                         O if !ctrl => self.set_tool(ToolKind::Orbit),
                         Z if !ctrl => self.set_tool(ToolKind::Zoom),
+                        F if !ctrl => self.set_tool(ToolKind::Offset),
+                        U if !ctrl => self.set_tool(ToolKind::FollowMe),
                         Space => self.set_tool(ToolKind::Select),
                         F2 => self.toggle_projection(),
                         _ => {}
@@ -1073,7 +1071,33 @@ impl App {
         self.selection.clear();
         self.edit_path.clear();
         self.dirty = false;
-        self.set_status("New document".into());
+        self.set_status("Новый документ".into());
+    }
+
+    /// Close actions from the confirmation dialog.
+    /// `save_and_close` = save (dialog if no path) then exit;
+    /// otherwise just exit. Cancel is handled in the UI layer.
+    pub fn confirm_close_save(&mut self, ctx: &egui::Context) {
+        if let Some(p) = self.file_path.clone() {
+            self.save_to(p);
+        } else {
+            // no path yet: open the save dialog, exit after it finishes
+            self.save_file_dialog(true);
+        }
+        if !self.dirty {
+            self.confirm_close = false;
+            self.exit_app(ctx);
+        }
+        // if still dirty (user cancelled the save dialog) — keep the model open
+    }
+
+    pub fn confirm_close_discard(&mut self, ctx: &egui::Context) {
+        self.confirm_close = false;
+        self.exit_app(ctx);
+    }
+
+    pub fn exit_app(&self, ctx: &egui::Context) {
+        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
 
     pub fn open_file_dialog(&mut self) {
@@ -1087,10 +1111,11 @@ impl App {
                         self.redo_stack.clear();
                         self.selection.clear();
                         self.edit_path.clear();
+                        self.dirty = false;
                         self.zoom_extents();
-                        self.set_status(format!("Opened {}", self.file_path.as_ref().unwrap().display()));
+                        self.set_status(format!("Открыт файл {}", self.file_path.as_ref().unwrap().display()));
                     }
-                    Err(e) => self.set_status(format!("Failed to open: {e}")),
+                    Err(e) => self.set_status(format!("Не удалось открыть: {e}")),
                 }
             }
         }
@@ -1117,11 +1142,11 @@ impl App {
                     self.file_path = Some(path.clone());
                     self.dirty = false;
                     self.doc = doc;
-                    self.set_status(format!("Saved {}", path.display()));
+                    self.set_status(format!("Сохранено: {}", path.display()));
                 }
-                Err(e) => self.set_status(format!("Failed to save: {e}")),
+                Err(e) => self.set_status(format!("Не удалось сохранить: {e}")),
             },
-            Err(e) => self.set_status(format!("Failed to serialize: {e}")),
+            Err(e) => self.set_status(format!("Ошибка сериализации: {e}")),
         }
     }
 
@@ -1193,10 +1218,32 @@ fn file_dialog_save() -> Option<PathBuf> {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // ---- close handling: ask before quitting with unsaved changes ----
+        let close_requested = ctx.input(|i| i.viewport().close_requested());
+        if close_requested && self.dirty && !self.confirm_close {
+            self.confirm_close = true;
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        }
+
         self.handle_global_input(ctx);
         self.snap_label = String::new();
         if let Some(err) = self.render_error.lock().unwrap().clone() {
             self.status = format!("Renderer error: {err}");
+        }
+
+        // window title like SketchUp: "Без имени - Libre Sketcher" + * when dirty
+        {
+            let fname = self
+                .file_path
+                .as_ref()
+                .map(|p| p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default())
+                .unwrap_or_else(|| "Без имени".into());
+            let title = if self.dirty {
+                format!("*{fname} - Libre Sketcher")
+            } else {
+                format!("{fname} - Libre Sketcher")
+            };
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
         }
 
         crate::ui::top_menu(ctx, self);
@@ -1205,6 +1252,9 @@ impl eframe::App for App {
         crate::ui::bottom_bar(ctx, self);
         if self.show_about {
             crate::ui::about_window(ctx, self);
+        }
+        if self.confirm_close {
+            crate::ui::confirm_close_dialog(ctx, self);
         }
 
         egui::CentralPanel::default()

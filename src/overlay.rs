@@ -377,6 +377,75 @@ impl App {
                     }
                 }
             }
+            ToolKind::Offset => {
+                if let Some(fid) = self.states.offset.face {
+                    let ctx = self.edit_ctx();
+                    if let Some(f) = ctx.face(fid) {
+                        paint_face_tint(painter, ctx, f, c(230, 170, 40), &to_screen);
+                        // preview the offset loop
+                        let d = self.states.offset.dist;
+                        if let Some(l) = f.loops.first() {
+                            let pts: Vec<Vec3> = l.iter().map(|v| ctx.vert(*v).unwrap_or(Vec3::ZERO)).collect();
+                            let m = pts.len();
+                            let centroid = pts.iter().fold(Vec3::ZERO, |a, p| a.add(*p)).scale(1.0 / m as f32);
+                            let mut prev: Option<Pos2> = None;
+                            for i in 0..m {
+                                let p = pts[i];
+                                let inward = centroid.sub(p).normalized();
+                                let q = p.add(inward.scale(d));
+                                if let Some(s) = to_screen(q) {
+                                    if let Some(pp) = prev {
+                                        painter.line_segment([pp, s], Stroke::new(1.5_f32, c(40, 90, 160)));
+                                    }
+                                    prev = Some(s);
+                                }
+                            }
+                            // close the loop
+                            if let (Some(first), Some(last)) = (
+                                to_screen(pts[0].add(centroid.sub(pts[0]).normalized().scale(d))),
+                                prev,
+                            ) {
+                                painter.line_segment([last, first], Stroke::new(1.5_f32, c(40, 90, 160)));
+                            }
+                        }
+                        if let Some(sp) = to_screen(ctx.face_center(f)) {
+                            self.label(painter, sp, &fmt_len(self.states.offset.dist));
+                        }
+                    }
+                } else if let Some(EntRef::Face(fid)) = hover.target {
+                    let ctx = self.edit_ctx();
+                    if let Some(f) = ctx.face(fid) {
+                        paint_face_tint(painter, ctx, f, c(230, 170, 40), &to_screen);
+                    }
+                }
+            }
+            ToolKind::FollowMe => {
+                if self.states.followme.profile.is_some() {
+                    // highlight the chosen profile
+                    if let Some(fid) = self.states.followme.profile {
+                        let ctx = self.edit_ctx();
+                        if let Some(f) = ctx.face(fid) {
+                            paint_face_tint(painter, ctx, f, c(60, 160, 220), &to_screen);
+                        }
+                    }
+                    // highlight the hovered path edge
+                    if let Some(EntRef::Edge(ei)) = hover.target {
+                        let ctx = self.edit_ctx();
+                        if let Some(ed) = ctx.edge(ei) {
+                            if let (Some(a), Some(b)) = (ctx.vert(ed.a), ctx.vert(ed.b)) {
+                                if let (Some(sa), Some(sb)) = (to_screen(a), to_screen(b)) {
+                                    painter.line_segment([sa, sb], Stroke::new(2.5_f32, c(220, 130, 30)));
+                                }
+                            }
+                        }
+                    }
+                } else if let Some(EntRef::Face(fid)) = hover.target {
+                    let ctx = self.edit_ctx();
+                    if let Some(f) = ctx.face(fid) {
+                        paint_face_tint(painter, ctx, f, c(60, 160, 220), &to_screen);
+                    }
+                }
+            }
             _ => {}
         }
     }

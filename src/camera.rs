@@ -119,19 +119,14 @@ impl Camera {
         self.elevation = (self.elevation + dy * 0.5).clamp(MIN_EL, MAX_EL);
     }
 
-    pub fn pan(&mut self, dx: f32, dy: f32) {
+    pub fn pan(&mut self, dx: f32, dy: f32, viewport_h: f32) {
         let view = self.view();
         let m = &view.m;
         let right = Vec3::new(m[0], m[1], m[2]);
         let up = Vec3::new(m[4], m[5], m[6]);
-        // pan speed proportional to distance (or window height in ortho)
-        let scale = if self.ortho {
-            let h = 2.0 * self.distance * (self.fov_deg.to_radians() * 0.5).tan();
-            h / 900.0
-        } else {
-            let h = 2.0 * self.distance * (self.fov_deg.to_radians() * 0.5).tan();
-            h / 900.0
-        };
+        // world units per screen point at the target distance
+        let h = 2.0 * self.distance * (self.fov_deg.to_radians() * 0.5).tan();
+        let scale = h / viewport_h.max(1.0);
         self.target = self
             .target
             .add(right.scale(-dx * scale))
@@ -141,6 +136,35 @@ impl Camera {
     pub fn zoom(&mut self, factor: f32) {
         let d = (self.distance * factor).clamp(self.min_dist, self.max_dist);
         self.distance = d;
+    }
+
+    /// Zoom keeping the world point under `screen_pos` (viewport-local points)
+    /// fixed on screen — like SketchUp. Works for both projections.
+    pub fn zoom_towards(&mut self, factor: f32, screen_pos: (f32, f32), size_px: (f32, f32)) {
+        let old_dist = self.distance;
+        // the point on the ray through the cursor at the target depth
+        let ray = self.unproject_ray(screen_pos, size_px);
+        let t = old_dist.min(ray.dir.dot(self.target.sub(ray.origin)).max(0.01));
+        let anchor = ray.point_at(t);
+        self.zoom(factor);
+        // compensate: shift target so the anchor stays under the cursor
+        let new_ray = self.unproject_ray(screen_pos, size_px);
+        if let Some(new_anchor) = Self::closest_point_to_ray(&new_ray, anchor, old_dist / self.distance.max(1e-6)) {
+            self.target = self.target.add(anchor.sub(new_anchor));
+        }
+    }
+
+    /// Scale a point along the camera forward direction so parallax is compensated.
+    fn closest_point_to_ray(ray: &crate::math::Ray, p: Vec3, depth_scale: f32) -> Option<Vec3> {
+        // project the anchor onto the new ray's depth plane, keeping its distance ratio
+        let t = p.sub(ray.origin).dot(ray.dir);
+        if t <= 1e-6 {
+            return None;
+        }
+        // approximate: keep the same screen offset by re-scaling around the ray
+        let closest = ray.point_at(t);
+        let off = p.sub(closest).scale(depth_scale.min(1.0));
+        Some(closest.add(off))
     }
 
     pub fn fit_bbox(&mut self, bb: Option<(Vec3, Vec3)>) {
