@@ -353,6 +353,9 @@ impl Mat4 {
         r.m[10] = (far + near) * nf;
         r.m[11] = -1.0;
         r.m[14] = 2.0 * far * near * nf;
+        // w-row: w_clip = -z_view — the identity's m[15] = 1 must be cleared,
+        // otherwise every w gets +w_view and the projection skews.
+        r.m[15] = 0.0;
         r
     }
 

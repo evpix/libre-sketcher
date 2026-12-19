@@ -48,6 +48,8 @@ pub struct App {
     pub style: egui::Style,
     pub renderer: Arc<Mutex<Option<Renderer>>>,
     pub render_error: Arc<Mutex<Option<String>>>,
+    /// toolbar icon textures loaded from icons/
+    pub icons: crate::icons::IconSet,
     pub last_frame: crate::app::scene::SceneCache,
     // UI panel visibility
     pub show_entity_info: bool,
@@ -59,6 +61,9 @@ pub struct App {
     pub show_about: bool,
     /// "Save changes?" dialog when closing with unsaved edits
     pub confirm_close: bool,
+    /// Set when the user confirmed the exit — the close handler must not
+    /// intercept the resulting close_requested event again.
+    pub exit_app_flagged: std::sync::atomic::AtomicBool,
     pub redraw_flag: u64,
 }
 
@@ -68,6 +73,7 @@ impl App {
         // A small welcome shape: one 2x2 m face so the scene is never empty.
         demo_geometry(&mut doc);
         App {
+            icons: crate::icons::IconSet::load(&_cc.egui_ctx),
             doc,
             camera: Camera::default(),
             undo_stack: VecDeque::new(),
@@ -125,6 +131,7 @@ impl App {
             show_scenes: false,
             show_about: false,
             confirm_close: false,
+            exit_app_flagged: std::sync::atomic::AtomicBool::new(false),
             redraw_flag: 0,
         }
     }
@@ -618,7 +625,8 @@ impl App {
             self.camera.orbit(dx, dy);
         }
         if response.hovered() {
-            let scroll = ui.input(|i| i.smooth_scroll_delta.y);
+            // raw (unsmoothed) scroll: the wheel must zoom exactly under the cursor
+            let scroll = ui.input(|i| i.raw_scroll_delta.y);
             if scroll.abs() > 0.5 {
                 // zoom towards the cursor like SketchUp
                 let sp = cursor_local.unwrap_or((vp_size.0 * 0.5, vp_size.1 * 0.5));
@@ -771,7 +779,29 @@ impl App {
         buffers.clear_depth = true;
 
         if self.show_grid {
-            push_grid(&mut buffers, cam.distance, true, self.show_axes);
+            push_grid(&mut buffers, cam.distance, false, self.show_axes);
+            // dimension annotation lines (dark, like SketchUp)
+            {
+                let ctx = self.doc.root.clone();
+                for d in ctx.dimensions.iter().flatten() {
+                    let a = d.from.add(d.offset);
+                    let b = d.to.add(d.offset);
+                    let col = [0.13, 0.13, 0.13, 1.0];
+                    crate::render::push_line(&mut buffers.lines, a, b, col, 1.2);
+                    crate::render::push_line(&mut buffers.lines, d.from, a, col, 0.8);
+                    crate::render::push_line(&mut buffers.lines, d.to, b, col, 0.8);
+                }
+                // dimensions inside the edit context too
+                let ectx = self.edit_ctx().clone();
+                for d in ectx.dimensions.iter().flatten() {
+                    let a = d.from.add(d.offset);
+                    let b = d.to.add(d.offset);
+                    let col = [0.13, 0.13, 0.13, 1.0];
+                    crate::render::push_line(&mut buffers.lines, a, b, col, 1.2);
+                    crate::render::push_line(&mut buffers.lines, d.from, a, col, 0.8);
+                    crate::render::push_line(&mut buffers.lines, d.to, b, col, 0.8);
+                }
+            }
         }
 
         // geometry: draw edit context full, everything else ghosted
@@ -1040,6 +1070,7 @@ impl App {
                         Z if !ctrl => self.set_tool(ToolKind::Zoom),
                         F if !ctrl => self.set_tool(ToolKind::Offset),
                         U if !ctrl => self.set_tool(ToolKind::FollowMe),
+                        D if !ctrl => self.set_tool(ToolKind::Dimensions),
                         Space => self.set_tool(ToolKind::Select),
                         F2 => self.toggle_projection(),
                         _ => {}
@@ -1078,6 +1109,7 @@ impl App {
     /// `save_and_close` = save (dialog if no path) then exit;
     /// otherwise just exit. Cancel is handled in the UI layer.
     pub fn confirm_close_save(&mut self, ctx: &egui::Context) {
+        // save synchronously (blocking file dialog if no path yet), then exit
         if let Some(p) = self.file_path.clone() {
             self.save_to(p);
         } else {
@@ -1097,6 +1129,7 @@ impl App {
     }
 
     pub fn exit_app(&self, ctx: &egui::Context) {
+        self.exit_app_flagged.store(true, std::sync::atomic::Ordering::Relaxed);
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
 
@@ -1220,9 +1253,13 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         // ---- close handling: ask before quitting with unsaved changes ----
         let close_requested = ctx.input(|i| i.viewport().close_requested());
-        if close_requested && self.dirty && !self.confirm_close {
-            self.confirm_close = true;
-            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        let exiting = self.exit_app_flagged.load(std::sync::atomic::Ordering::Relaxed);
+        if close_requested && !exiting {
+            if self.dirty && !self.confirm_close {
+                self.confirm_close = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            }
+            // not dirty: let the close through
         }
 
         self.handle_global_input(ctx);

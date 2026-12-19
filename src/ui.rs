@@ -7,7 +7,7 @@ use crate::math::Vec3;
 use crate::camera::StandardView;
 use crate::model::{EntRef, Instance};
 use crate::tools::{fmt_len, ToolKind};
-use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2};
+use eframe::egui::{self, Color32, Pos2, Sense, Stroke, Vec2};
 
 // ---------------------------------------------------------------------------
 // Vector-drawn icons
@@ -36,334 +36,6 @@ pub enum Icon {
     Offset,
     FollowMe,
     ZoomExtents,
-}
-
-/// SketchUp palette used by the toolbar icons.
-const RED: Color32 = Color32::from_rgb(200, 30, 30);
-const DARK: Color32 = Color32::from_rgb(50, 50, 55);
-const GRAY: Color32 = Color32::from_rgb(120, 120, 128);
-const YELLOW: Color32 = Color32::from_rgb(240, 190, 40);
-const GREEN: Color32 = Color32::from_rgb(60, 150, 70);
-
-fn l(p: &egui::Painter, a: Pos2, b: Pos2, col: Color32, w: f32) {
-    p.line_segment([a, b], Stroke::new(w, col));
-}
-
-pub fn draw_icon(p: &egui::Painter, r: Rect, icon: Icon, col: Color32) {
-    let _ = col;
-    let mn = r.left_top();
-    let (w, t) = (r.width(), r.height());
-    let c = r.center();
-    let v = |fx: f32, fy: f32| Pos2::new(mn.x + w * fx, mn.y + t * fy);
-    match icon {
-        Icon::Select => {
-            // arrow cursor (dark with white outline look)
-            let pts = [
-                v(0.18, 0.06),
-                v(0.18, 0.78),
-                v(0.38, 0.60),
-                v(0.52, 0.92),
-                v(0.63, 0.86),
-                v(0.49, 0.57),
-                v(0.72, 0.54),
-            ];
-            let mut first = true;
-            for w2 in [2.6_f32, 1.2] {
-                p.line(pts.to_vec(), Stroke::new(w2, if first { Color32::WHITE } else { DARK }));
-                first = false;
-            }
-        }
-        Icon::Line => {
-            // pencil
-            l(p, v(0.20, 0.82), v(0.78, 0.20), RED, 2.2);
-            l(p, v(0.20, 0.82), v(0.16, 0.90), DARK, 2.2);
-            l(p, v(0.78, 0.20), v(0.86, 0.28), RED, 2.2);
-            p.line(
-                vec![v(0.14, 0.70), v(0.30, 0.86)],
-                Stroke::new(1.0_f32, DARK),
-            );
-        }
-        Icon::Rect => {
-            p.rect_stroke(
-                Rect::from_min_max(v(0.12, 0.28), v(0.88, 0.78)),
-                0.0,
-                Stroke::new(1.8_f32, DARK),
-                egui::StrokeKind::Middle,
-            );
-        }
-        Icon::Circle => {
-            p.circle_stroke(c, w * 0.34, Stroke::new(1.9_f32, RED));
-        }
-        Icon::Arc => {
-            let r0 = w * 0.34;
-            let mut pts = Vec::new();
-            for k in 0..=22 {
-                let a = std::f32::consts::PI * (k as f32 / 22.0);
-                pts.push(Pos2::new(c.x - r0 * a.cos(), c.y + r0 * a.sin() * 0.85 - t * 0.10));
-            }
-            p.line(pts, Stroke::new(1.9_f32, RED));
-            p.circle_filled(Pos2::new(c.x - r0, c.y - t * 0.10), 2.4, RED);
-            p.circle_filled(Pos2::new(c.x + r0, c.y - t * 0.10), 2.4, RED);
-        }
-        Icon::Polygon => {
-            let r0 = w * 0.36;
-            let mut pts = Vec::new();
-            for k in 0..=6 {
-                let a = std::f32::consts::TAU * (k as f32 / 6.0) - std::f32::consts::FRAC_PI_2;
-                pts.push(Pos2::new(c.x + r0 * a.cos(), c.y + r0 * a.sin()));
-            }
-            p.line(pts, Stroke::new(1.9_f32, RED));
-        }
-        Icon::PushPull => {
-            // box with a red extrusion arrow (like SketchUp)
-            p.rect_stroke(
-                Rect::from_min_max(v(0.10, 0.52), v(0.90, 0.94)),
-                0.0,
-                Stroke::new(1.8_f32, DARK),
-                egui::StrokeKind::Middle,
-            );
-            l(p, c, v(0.5, 0.10), RED, 2.2);
-            l(p, v(0.36, 0.24), v(0.5, 0.08), RED, 2.0);
-            l(p, v(0.64, 0.24), v(0.5, 0.08), RED, 2.0);
-        }
-        Icon::Move => {
-            // red four-way arrows
-            l(p, v(0.5, 0.04), v(0.5, 0.96), RED, 1.8);
-            l(p, v(0.04, 0.5), v(0.96, 0.5), RED, 1.8);
-            l(p, v(0.40, 0.14), v(0.5, 0.04), RED, 1.8);
-            l(p, v(0.60, 0.14), v(0.5, 0.04), RED, 1.8);
-            l(p, v(0.40, 0.86), v(0.5, 0.96), RED, 1.8);
-            l(p, v(0.60, 0.86), v(0.5, 0.96), RED, 1.8);
-            l(p, v(0.14, 0.40), v(0.04, 0.5), RED, 1.8);
-            l(p, v(0.14, 0.60), v(0.04, 0.5), RED, 1.8);
-            l(p, v(0.86, 0.40), v(0.96, 0.5), RED, 1.8);
-            l(p, v(0.86, 0.60), v(0.96, 0.5), RED, 1.8);
-        }
-        Icon::Rotate => {
-            let r0 = w * 0.34;
-            let mut pts = Vec::new();
-            for k in 0..=26 {
-                let a = std::f32::consts::TAU * (k as f32 / 26.0) - 0.55;
-                pts.push(Pos2::new(c.x + r0 * a.cos(), c.y + r0 * a.sin()));
-            }
-            p.line(pts, Stroke::new(2.0_f32, RED));
-            // arrow heads at both ends
-            let a0 = std::f32::consts::TAU - 0.55;
-            let tip = Pos2::new(c.x + r0 * a0.cos(), c.y + r0 * a0.sin());
-            l(p, tip, Pos2::new(tip.x - 6.0, tip.y - 4.0), RED, 1.8);
-            l(p, tip, Pos2::new(tip.x - 6.0, tip.y + 6.0), RED, 1.8);
-            p.circle_filled(c, 2.0, DARK);
-        }
-        Icon::Scale => {
-            p.rect_stroke(
-                Rect::from_min_max(v(0.10, 0.42), v(0.56, 0.90)),
-                0.0,
-                Stroke::new(1.8_f32, DARK),
-                egui::StrokeKind::Middle,
-            );
-            p.rect_stroke(
-                Rect::from_min_max(v(0.44, 0.10), v(0.90, 0.58)),
-                0.0,
-                Stroke::new(1.8_f32, GRAY),
-                egui::StrokeKind::Middle,
-            );
-            l(p, v(0.44, 0.10), v(0.90, 0.10), RED, 1.8);
-            l(p, v(0.90, 0.10), v(0.90, 0.58), RED, 1.8);
-            l(p, v(0.56, 0.42), v(0.90, 0.10), YELLOW, 1.4);
-        }
-        Icon::Paint => {
-            // paint bucket with a red drop
-            let pts = vec![
-                v(0.30, 0.20),
-                v(0.62, 0.14),
-                v(0.80, 0.44),
-                v(0.52, 0.72),
-                v(0.26, 0.40),
-            ];
-            p.line(pts, Stroke::new(1.8_f32, DARK));
-            p.line(
-                vec![v(0.30, 0.20), v(0.26, 0.40), v(0.52, 0.72)],
-                Stroke::new(1.8_f32, DARK),
-            );
-            p.circle_filled(v(0.60, 0.86), 3.2, RED);
-            p.circle_filled(v(0.74, 0.94), 2.2, RED);
-        }
-        Icon::Eraser => {
-            // pink parallelogram eraser
-            let pts = vec![v(0.16, 0.62), v(0.42, 0.24), v(0.86, 0.44), v(0.60, 0.82)];
-            p.add(egui::Shape::convex_polygon(
-                pts,
-                Color32::from_rgb(235, 130, 150),
-                Stroke::new(1.6_f32, DARK),
-            ));
-            l(p, v(0.14, 0.86), v(0.88, 0.86), DARK, 1.8);
-        }
-        Icon::Tape => {
-            // yellow measuring tape
-            let pts = vec![
-                v(0.12, 0.70),
-                v(0.40, 0.18),
-                v(0.62, 0.30),
-                v(0.34, 0.82),
-                v(0.12, 0.70),
-            ];
-            p.add(egui::Shape::convex_polygon(pts, YELLOW, Stroke::new(1.5_f32, DARK)));
-            l(p, v(0.62, 0.30), v(0.92, 0.24), DARK, 1.6);
-            l(p, v(0.92, 0.24), v(0.94, 0.44), DARK, 1.6);
-        }
-        Icon::Orbit => {
-            p.circle_stroke(c, w * 0.22, Stroke::new(2.0_f32, RED));
-            let r0 = w * 0.42;
-            let mut pts = Vec::new();
-            for k in 0..=28 {
-                let a = std::f32::consts::TAU * (k as f32 / 28.0);
-                pts.push(Pos2::new(c.x + r0 * a.cos() * 0.95, c.y + r0 * 0.34 * a.sin()));
-            }
-            p.line(pts, Stroke::new(1.6_f32, GREEN));
-        }
-        Icon::Pan => {
-            // hand
-            l(p, v(0.30, 0.90), v(0.24, 0.52), DARK, 2.4);
-            l(p, v(0.24, 0.52), v(0.36, 0.30), DARK, 2.4);
-            l(p, v(0.36, 0.30), v(0.52, 0.22), DARK, 2.4);
-            l(p, v(0.52, 0.22), v(0.70, 0.34), DARK, 2.4);
-            l(p, v(0.70, 0.34), v(0.78, 0.62), DARK, 2.4);
-            l(p, v(0.78, 0.62), v(0.62, 0.90), DARK, 2.4);
-            l(p, v(0.62, 0.90), v(0.30, 0.90), DARK, 2.4);
-        }
-        Icon::Zoom => {
-            p.circle_stroke(
-                Pos2::new(c.x - w * 0.08, c.y - t * 0.10),
-                w * 0.26,
-                Stroke::new(2.0_f32, DARK),
-            );
-            l(p, Pos2::new(c.x + w * 0.10, c.y + t * 0.08), v(0.86, 0.86), DARK, 2.6);
-        }
-        Icon::ZoomExtents => {
-            p.circle_stroke(c, w * 0.24, Stroke::new(1.8_f32, DARK));
-            // four red arrows pointing in
-            l(p, v(0.5, 0.0), v(0.5, 0.16), RED, 1.8);
-            l(p, v(0.44, 0.09), v(0.5, 0.16), RED, 1.5);
-            l(p, v(0.56, 0.09), v(0.5, 0.16), RED, 1.5);
-            l(p, v(0.5, 1.0), v(0.5, 0.84), RED, 1.8);
-            l(p, v(0.44, 0.91), v(0.5, 0.84), RED, 1.5);
-            l(p, v(0.56, 0.91), v(0.5, 0.84), RED, 1.5);
-            l(p, v(0.0, 0.5), v(0.16, 0.5), RED, 1.8);
-            l(p, v(0.09, 0.44), v(0.16, 0.5), RED, 1.5);
-            l(p, v(0.09, 0.56), v(0.16, 0.5), RED, 1.5);
-            l(p, v(1.0, 0.5), v(0.84, 0.5), RED, 1.8);
-            l(p, v(0.91, 0.44), v(0.84, 0.5), RED, 1.5);
-            l(p, v(0.91, 0.56), v(0.84, 0.5), RED, 1.5);
-        }
-        Icon::Place => {
-            let r0 = w * 0.3;
-            let top = Pos2::new(c.x, c.y - r0);
-            let bl = Pos2::new(c.x - r0 * 0.9, c.y + r0 * 0.4);
-            let br = Pos2::new(c.x + r0 * 0.9, c.y + r0 * 0.4);
-            let ml = Pos2::new(c.x - r0 * 0.9, c.y - r0 * 0.2);
-            let mr = Pos2::new(c.x + r0 * 0.9, c.y - r0 * 0.2);
-            l(p, top, ml, DARK, 1.5);
-            l(p, top, mr, DARK, 1.5);
-            l(p, ml, bl, DARK, 1.5);
-            l(p, mr, br, DARK, 1.5);
-            l(p, bl, br, DARK, 1.5);
-            l(p, ml, mr, DARK, 1.5);
-            l(p, v(0.78, 0.12), v(0.95, 0.12), RED, 1.6);
-            l(p, v(0.865, 0.03), v(0.865, 0.21), RED, 1.6);
-        }
-        Icon::Offset => {
-            // two nested rounded rects, red arrow between
-            p.rect_stroke(
-                Rect::from_min_max(v(0.14, 0.30), v(0.86, 0.86)),
-                0.0,
-                Stroke::new(1.8_f32, DARK),
-                egui::StrokeKind::Middle,
-            );
-            p.rect_stroke(
-                Rect::from_min_max(v(0.30, 0.14), v(0.70, 0.50)),
-                0.0,
-                Stroke::new(1.6_f32, RED),
-                egui::StrokeKind::Middle,
-            );
-            l(p, v(0.50, 0.50), v(0.50, 0.68), RED, 1.8);
-            l(p, v(0.43, 0.61), v(0.50, 0.68), RED, 1.5);
-            l(p, v(0.57, 0.61), v(0.50, 0.68), RED, 1.5);
-        }
-        Icon::FollowMe => {
-            // curved tube along a path
-            let mut path = Vec::new();
-            for k in 0..=24 {
-                let t = k as f32 / 24.0;
-                let x = 0.12 + 0.76 * t;
-                let y = 0.72 - 0.55 * (t * std::f32::consts::PI * 0.5).sin();
-                path.push(v(x, y));
-            }
-            p.line(path.clone(), Stroke::new(5.0_f32, Color32::from_rgb(190, 195, 205)));
-            p.line(path, Stroke::new(2.0_f32, RED));
-            p.circle_filled(v(0.12, 0.72), 3.0, DARK);
-            p.circle_filled(v(0.88, 0.17), 3.0, RED);
-        }
-    }
-}
-
-/// One toolbar button: icon + optional dropdown arrow (SketchUp style).
-struct ToolBtn {
-    icon: Icon,
-    label: &'static str,
-    shortcut: &'static str,
-    tool: ToolKind,
-}
-
-fn icon_button(
-    ui: &mut egui::Ui,
-    icon: Icon,
-    label: &str,
-    selected: bool,
-    shortcut: &str,
-    dropdown: bool,
-) -> bool {
-    let size = Vec2::new(if dropdown { 40.0 } else { 30.0 }, 28.0);
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    let visuals = ui.style().interact(&response);
-    let bg = if selected {
-        Color32::from_rgb(205, 225, 250)
-    } else if response.hovered() {
-        visuals.weak_bg_fill
-    } else {
-        Color32::TRANSPARENT
-    };
-    ui.painter().rect_filled(rect.expand(1.0), 3.0, bg);
-    if selected {
-        ui.painter().rect_stroke(
-            rect,
-            3.0,
-            Stroke::new(1.5_f32, Color32::from_rgb(70, 120, 210)),
-            egui::StrokeKind::Middle,
-        );
-    }
-    let icon_rect = Rect::from_min_size(rect.left_top(), Vec2::new(28.0, 28.0));
-    draw_icon(ui.painter(), icon_rect, icon, Color32::BLACK);
-    if dropdown {
-        // small triangle like SketchUp's tool palette flyouts
-        let tri = egui::Shape::convex_polygon(
-            vec![
-                Pos2::new(rect.right() - 9.0, rect.center().y - 3.0),
-                Pos2::new(rect.right() - 3.0, rect.center().y - 3.0),
-                Pos2::new(rect.right() - 6.0, rect.center().y + 2.0),
-            ],
-            Color32::from_rgb(70, 70, 75),
-            Stroke::NONE,
-        );
-        ui.painter().add(tri);
-    }
-    let clicked = response.clicked();
-    let tip = if shortcut.is_empty() {
-        label.to_string()
-    } else {
-        format!("{label} ({shortcut})")
-    };
-    response.on_hover_text(tip);
-    clicked
 }
 
 // ---------------------------------------------------------------------------
@@ -546,70 +218,241 @@ pub fn top_menu(ctx: &egui::Context, app: &mut App) {
 // Horizontal "Getting Started" toolbar (SketchUp style)
 // ---------------------------------------------------------------------------
 
+/// One textured toolbar button (icon from icons/), SketchUp style.
+fn tool_button(
+    ui: &mut egui::Ui,
+    icons: &crate::icons::IconSet,
+    kind: crate::icons::IconKind,
+    label: &str,
+    selected: bool,
+    shortcut: &str,
+) -> bool {
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(28.0, 28.0), Sense::click());
+    let visuals = ui.style().interact(&response);
+    let bg = if selected {
+        Color32::from_rgb(205, 225, 250)
+    } else if response.hovered() {
+        visuals.weak_bg_fill
+    } else {
+        Color32::TRANSPARENT
+    };
+    ui.painter().rect_filled(rect.expand(1.0), 3.0, bg);
+    if selected {
+        ui.painter().rect_stroke(
+            rect,
+            3.0,
+            Stroke::new(1.5_f32, Color32::from_rgb(70, 120, 210)),
+            egui::StrokeKind::Middle,
+        );
+    }
+    if let Some(tex) = icons.get(kind) {
+        let size = Vec2::new(22.0, 22.0);
+        let pos = rect.left_top() + (rect.size() - size) * 0.5;
+        ui.painter().image(tex.id(), egui::Rect::from_min_size(pos, size), egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
+    }
+    let tip = if shortcut.is_empty() {
+        label.to_string()
+    } else {
+        format!("{label} ({shortcut})")
+    };
+    let clicked = response.clicked();
+    response.on_hover_text(tip);
+    clicked
+}
+
+/// Small dropdown triangle ▼ next to flyout buttons (SketchUp style).
+/// Opens a popup menu on click.
+fn flyout_arrow(
+    ui: &mut egui::Ui,
+    id: &str,
+    menu: impl FnOnce(&mut egui::Ui),
+) {
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(11.0, 28.0), Sense::click());
+    let tri = egui::Shape::convex_polygon(
+        vec![
+            Pos2::new(rect.center().x - 3.5, rect.center().y - 2.0),
+            Pos2::new(rect.center().x + 3.5, rect.center().y - 2.0),
+            Pos2::new(rect.center().x, rect.center().y + 2.5),
+        ],
+        if response.hovered() { Color32::BLACK } else { Color32::from_rgb(70, 70, 75) },
+        Stroke::NONE,
+    );
+    ui.painter().add(tri);
+    let popup_id = ui.make_persistent_id(id);
+    if response.clicked() {
+        ui.memory_mut(|m| m.toggle_popup(popup_id));
+    }
+    egui::popup::popup_below_widget(
+        ui,
+        popup_id,
+        &response,
+        egui::popup::PopupCloseBehavior::CloseOnClickOutside,
+        |ui| menu(ui),
+    );
+}
+
+/// Non-action button (undo/redo/scenes...) with an icon.
+fn action_button(ui: &mut egui::Ui, icons: &crate::icons::IconSet, kind: crate::icons::IconKind, tip: &str) -> bool {
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(28.0, 28.0), Sense::click());
+    let visuals = ui.style().interact(&response);
+    let bg = if response.hovered() {
+        visuals.weak_bg_fill
+    } else {
+        Color32::TRANSPARENT
+    };
+    ui.painter().rect_filled(rect.expand(1.0), 3.0, bg);
+    if let Some(tex) = icons.get(kind) {
+        let size = Vec2::new(22.0, 22.0);
+        let pos = rect.left_top() + (rect.size() - size) * 0.5;
+        ui.painter().image(tex.id(), egui::Rect::from_min_size(pos, size), egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
+    }
+    let clicked = response.clicked();
+    response.on_hover_text(tip);
+    clicked
+}
+
 pub fn toolbar(ctx: &egui::Context, app: &mut App) {
     egui::TopBottomPanel::top("toolbar")
         .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(4, 2)))
         .show(ctx, |ui| {
             ui.horizontal(|ui| {
                 let mut clicked: Option<ToolKind> = None;
-                let groups: &[&[ToolBtn]] = &[
-                    &[
-                        ToolBtn { icon: Icon::Select, label: "Выбор", shortcut: "Пробел", tool: ToolKind::Select },
-                        ToolBtn { icon: Icon::Eraser, label: "Ластик", shortcut: "E", tool: ToolKind::Eraser },
-                    ],
-                    &[
-                        ToolBtn { icon: Icon::Line, label: "Линия", shortcut: "L", tool: ToolKind::Line },
-                        ToolBtn { icon: Icon::Arc, label: "Дуга", shortcut: "A", tool: ToolKind::Arc },
-                        ToolBtn { icon: Icon::Rect, label: "Прямоугольник", shortcut: "R", tool: ToolKind::Rect },
-                        ToolBtn { icon: Icon::Circle, label: "Окружность", shortcut: "C", tool: ToolKind::Circle },
-                        ToolBtn { icon: Icon::Polygon, label: "Многоугольник", shortcut: "", tool: ToolKind::Polygon },
-                    ],
-                    &[
-                        ToolBtn { icon: Icon::PushPull, label: "Тянуть/Толкать", shortcut: "P", tool: ToolKind::PushPull },
-                        ToolBtn { icon: Icon::Offset, label: "Смещение", shortcut: "F", tool: ToolKind::Offset },
-                        ToolBtn { icon: Icon::FollowMe, label: "Следование по пути", shortcut: "U", tool: ToolKind::FollowMe },
-                    ],
-                    &[
-                        ToolBtn { icon: Icon::Move, label: "Переместить", shortcut: "M", tool: ToolKind::Move },
-                        ToolBtn { icon: Icon::Rotate, label: "Повернуть", shortcut: "Q", tool: ToolKind::Rotate },
-                        ToolBtn { icon: Icon::Scale, label: "Масштаб", shortcut: "S", tool: ToolKind::Scale },
-                    ],
-                    &[
-                        ToolBtn { icon: Icon::Tape, label: "Рулетка", shortcut: "T", tool: ToolKind::Tape },
-                        ToolBtn { icon: Icon::Paint, label: "Ведро с краской", shortcut: "B", tool: ToolKind::Paint },
-                    ],
-                    &[
-                        ToolBtn { icon: Icon::Orbit, label: "Орбита", shortcut: "O", tool: ToolKind::Orbit },
-                        ToolBtn { icon: Icon::Pan, label: "Панорама", shortcut: "H", tool: ToolKind::Pan },
-                        ToolBtn { icon: Icon::Zoom, label: "Масштаб (лупа)", shortcut: "Z", tool: ToolKind::Zoom },
-                    ],
-                ];
-                for (gi, group) in groups.iter().enumerate() {
-                    if gi > 0 {
-                        ui.separator();
-                    }
-                    for b in group.iter() {
-                        if icon_button(ui, b.icon, b.label, app.tool == b.tool, b.shortcut, false) {
-                            clicked = Some(b.tool);
-                        }
-                    }
+                let icons = app.icons.clone();
+
+                // ---- main tool buttons, order 1:1 with the SketchUp
+                //      "Getting Started" toolbar from the screenshots ----
+                if tool_button(ui, &icons, crate::icons::IconKind::Select, "Выбор", app.tool == ToolKind::Select, "Пробел") {
+                    clicked = Some(ToolKind::Select);
                 }
+                if tool_button(ui, &icons, crate::icons::IconKind::Eraser, "Ластик", app.tool == ToolKind::Eraser, "E") {
+                    clicked = Some(ToolKind::Eraser);
+                }
+
+                // Line ▼ (Line / Freehand)
+                if tool_button(ui, &icons, crate::icons::IconKind::Line, "Линия", app.tool == ToolKind::Line, "L") {
+                    clicked = Some(ToolKind::Line);
+                }
+                flyout_arrow(ui, "line_flyout", |ui| {
+                    if ui.button("Линия (L)").clicked() { ui.close_menu(); }
+                    if ui.button("Произвольная линия").clicked() { ui.close_menu(); }
+                });
+
+                // Arc ▼ (Arc / Pie)
+                if tool_button(ui, &icons, crate::icons::IconKind::Arc, "Дуга", app.tool == ToolKind::Arc, "A") {
+                    clicked = Some(ToolKind::Arc);
+                }
+                flyout_arrow(ui, "arc_flyout", |ui| {
+                    if ui.button("Дуга (A)").clicked() { ui.close_menu(); }
+                    if ui.button("Сектор").clicked() { ui.close_menu(); }
+                });
+
+                // Rectangle ▼ (Rect / Circle / Polygon)
+                if tool_button(ui, &icons, crate::icons::IconKind::Rect, "Прямоугольник", app.tool == ToolKind::Rect, "R") {
+                    clicked = Some(ToolKind::Rect);
+                }
+                flyout_arrow(ui, "rect_flyout", |ui| {
+                    if ui.button("Прямоугольник (R)").clicked() { ui.close_menu(); }
+                    if ui.button("Окружность (C)").clicked() { ui.close_menu(); }
+                    if ui.button("Многоугольник").clicked() { ui.close_menu(); }
+                });
+
                 ui.separator();
-                // Zoom Extents button
-                let (rect, response) = ui.allocate_exact_size(Vec2::new(28.0, 28.0), Sense::click());
-                let visuals = ui.style().interact(&response);
-                let bg = if response.hovered() {
-                    visuals.weak_bg_fill
-                } else {
-                    Color32::TRANSPARENT
-                };
-                ui.painter().rect_filled(rect.expand(1.0), 3.0, bg);
-                draw_icon(ui.painter(), rect, Icon::ZoomExtents, Color32::BLACK);
-                let ze_clicked = response.clicked();
-                response.on_hover_text("Показать всё (Ctrl+Shift+E)");
-                if ze_clicked {
+
+                if tool_button(ui, &icons, crate::icons::IconKind::PushPull, "Тянуть/Толкать", app.tool == ToolKind::PushPull, "P") {
+                    clicked = Some(ToolKind::PushPull);
+                }
+                if tool_button(ui, &icons, crate::icons::IconKind::Offset, "Смещение", app.tool == ToolKind::Offset, "F") {
+                    clicked = Some(ToolKind::Offset);
+                }
+                if tool_button(ui, &icons, crate::icons::IconKind::FollowMe, "Следование по пути", app.tool == ToolKind::FollowMe, "U") {
+                    clicked = Some(ToolKind::FollowMe);
+                }
+
+                ui.separator();
+
+                if tool_button(ui, &icons, crate::icons::IconKind::Move, "Переместить", app.tool == ToolKind::Move, "M") {
+                    clicked = Some(ToolKind::Move);
+                }
+                if tool_button(ui, &icons, crate::icons::IconKind::Rotate, "Повернуть", app.tool == ToolKind::Rotate, "Q") {
+                    clicked = Some(ToolKind::Rotate);
+                }
+                if tool_button(ui, &icons, crate::icons::IconKind::Scale, "Масштаб", app.tool == ToolKind::Scale, "S") {
+                    clicked = Some(ToolKind::Scale);
+                }
+
+                ui.separator();
+
+                if tool_button(ui, &icons, crate::icons::IconKind::Tape, "Рулетка", app.tool == ToolKind::Tape, "T") {
+                    clicked = Some(ToolKind::Tape);
+                }
+                if tool_button(ui, &icons, crate::icons::IconKind::Dimensions, "Размеры", app.tool == ToolKind::Dimensions, "D") {
+                    clicked = Some(ToolKind::Dimensions);
+                }
+                if tool_button(ui, &icons, crate::icons::IconKind::Text, "Текст", false, "") {
+                    // text tool: not implemented yet — noted in TODO.md
+                }
+                if tool_button(ui, &icons, crate::icons::IconKind::Paint, "Ведро с краской", app.tool == ToolKind::Paint, "B") {
+                    clicked = Some(ToolKind::Paint);
+                }
+
+                ui.separator();
+
+                if tool_button(ui, &icons, crate::icons::IconKind::Orbit, "Орбита", app.tool == ToolKind::Orbit, "O") {
+                    clicked = Some(ToolKind::Orbit);
+                }
+                if tool_button(ui, &icons, crate::icons::IconKind::Pan, "Панорама", app.tool == ToolKind::Pan, "H") {
+                    clicked = Some(ToolKind::Pan);
+                }
+                if tool_button(ui, &icons, crate::icons::IconKind::Zoom, "Масштаб (лупа)", app.tool == ToolKind::Zoom, "Z") {
+                    clicked = Some(ToolKind::Zoom);
+                }
+                if action_button(ui, &icons, crate::icons::IconKind::ZoomExtents, "Показать всё (Ctrl+Shift+E)") {
                     app.zoom_extents();
                 }
+
+                ui.separator();
+
+                // Undo / Redo
+                let undo_enabled = !app.undo_stack.is_empty();
+                let redo_enabled = !app.redo_stack.is_empty();
+                if action_button(ui, &icons, crate::icons::IconKind::Undo, "Отменить (Ctrl+Z)") && undo_enabled {
+                    app.undo();
+                }
+                if action_button(ui, &icons, crate::icons::IconKind::Redo, "Повторить (Ctrl+Y)") && redo_enabled {
+                    app.redo();
+                }
+
+                ui.separator();
+
+                // Scenes group
+                if action_button(ui, &icons, crate::icons::IconKind::AddScene, "Добавить сцену") {
+                    let camera = app.camera.to_state();
+                    app.doc.scenes.push(crate::model::Scene {
+                        name: format!("Сцена {}", app.doc.scenes.len() + 1),
+                        camera,
+                        tag_visibility: app.doc.tags.iter().map(|t| t.visible).collect(),
+                        show_edges: app.show_edges,
+                        show_grid: app.show_grid,
+                        show_axes: app.show_axes,
+                    });
+                    app.dirty = true;
+                }
+                if action_button(ui, &icons, crate::icons::IconKind::SceneTabs, "Сцены") {
+                    app.show_scenes = !app.show_scenes;
+                }
+                if action_button(ui, &icons, crate::icons::IconKind::SceneManager, "Диспетчер сцен") {
+                    app.show_scenes = !app.show_scenes;
+                }
+
+                // Materials
+                if action_button(ui, &icons, crate::icons::IconKind::Materials, "Материалы") {
+                    app.show_materials = !app.show_materials;
+                }
+                // Components
+                if action_button(ui, &icons, crate::icons::IconKind::Components, "Компоненты") {
+                    app.show_components = !app.show_components;
+                }
+
                 if let Some(t) = clicked {
                     app.set_tool(t);
                 }

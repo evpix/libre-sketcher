@@ -41,6 +41,17 @@ pub enum Guide {
     Point { pos: Vec3 },
 }
 
+/// A dimension annotation (like the SketchUp Dimensions tool):
+/// two measured points + an offset line with the distance label.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Dimension {
+    pub from: Vec3,
+    pub to: Vec3,
+    /// where the label line is drawn (perpendicular offset from the segment)
+    pub offset: Vec3,
+    pub tag: u32,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Instance {
     Group {
@@ -107,6 +118,7 @@ pub struct Context {
     pub edges: Vec<Option<Edge>>,
     pub faces: Vec<Option<Face>>,
     pub guides: Vec<Option<Guide>>,
+    pub dimensions: Vec<Option<Dimension>>,
     pub instances: Vec<Option<Instance>>,
 }
 
@@ -328,7 +340,14 @@ impl Context {
         self.edges = ne;
         self.faces = nf;
         self.guides.retain(|g| g.is_some());
+        self.dimensions.retain(|d| d.is_some());
         self.instances.retain(|g| g.is_some());
+    }
+
+    /// Add a dimension annotation; returns its index.
+    pub fn add_dimension(&mut self, d: Dimension) -> usize {
+        self.dimensions.push(Some(d));
+        self.dimensions.len() - 1
     }
 
     pub fn edge_len(&self, e: &Edge) -> f32 {
@@ -968,6 +987,26 @@ impl Default for Document {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn test_dimension_serialization_roundtrip() {
+        let mut ctx = super::Context::new();
+        let d = super::Dimension {
+            from: super::Vec3::new(1.0, 2.0, 0.0),
+            to: super::Vec3::new(5.0, 2.0, 0.0),
+            offset: super::Vec3::new(0.0, 1.0, 0.0),
+            tag: 0,
+        };
+        ctx.add_dimension(d.clone());
+        let json = serde_json::to_string(&ctx).expect("serialize");
+        let back: super::Context = serde_json::from_str(&json).expect("deserialize");
+        let d2 = back.dimensions[0].clone().expect("dimension kept");
+        assert_eq!((d2.from.x, d2.from.y), (1.0, 2.0));
+        assert_eq!((d2.to.x, d2.offset.y), (5.0, 1.0));
+        // the measured length is preserved through roundtrip
+        assert!((d2.from.distance(d2.to) - 4.0).abs() < 1e-6);
+    }
+
+
     use super::*;
 
     fn square(cx: &mut Context, x: f32, y: f32, s: f32) -> (FId, [VId; 4]) {

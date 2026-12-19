@@ -446,7 +446,52 @@ impl App {
                     }
                 }
             }
+            ToolKind::Dimensions => {
+                // preview of the dimension being placed
+                let st = &self.states.dimension;
+                if let Some(from) = st.from {
+                    let to = st.to.unwrap_or(hover.pos);
+                    if let (Some(sa), Some(sb)) = (to_screen(from), to_screen(to)) {
+                        painter.line_segment([sa, sb], Stroke::new(1.2_f32, c(60, 60, 60)));
+                        let d = fmt_len(from.distance(to));
+                        self.label(painter, sb, &d);
+                    }
+                }
+            }
             _ => {}
+        }
+
+        // distance labels on placed dimensions (root + edit context)
+        {
+            let cam = self.camera.clone();
+            let vr = self.viewport_rect;
+            let to_screen = move |p: Vec3| -> Option<Pos2> {
+                cam.project(p, (vr.width(), vr.height()))
+                    .map(|(x, y)| Pos2::new(x + vr.left(), y + vr.top()))
+            };
+            let doc_dims: Vec<(Vec3, Vec3, Vec3)> = self
+                .doc
+                .root
+                .dimensions
+                .iter()
+                .flatten()
+                .map(|d| (d.from, d.to, d.offset))
+                .collect();
+            let ectx_dims: Vec<(Vec3, Vec3, Vec3)> = self
+                .edit_ctx()
+                .dimensions
+                .iter()
+                .flatten()
+                .map(|d| (d.from, d.to, d.offset))
+                .collect();
+            for (from, to, offset) in doc_dims.iter().chain(ectx_dims.iter()) {
+                let a = from.add(*offset);
+                let b = to.add(*offset);
+                if let (Some(sa), Some(sb)) = (to_screen(a), to_screen(b)) {
+                    let mid = Pos2::new((sa.x + sb.x) * 0.5, (sa.y + sb.y) * 0.5);
+                    self.label(painter, mid, &fmt_len(from.distance(*to)));
+                }
+            }
         }
     }
 

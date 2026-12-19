@@ -100,18 +100,36 @@ impl Camera {
     }
 
     /// Screen pixels -> ray into the world.
+    /// Built analytically from the camera basis — no matrix inversion, no
+    /// dependence on the clip planes: exact for perspective and ortho.
     pub fn unproject_ray(&self, px: (f32, f32), size_px: (f32, f32)) -> crate::math::Ray {
         let aspect = size_px.0 / size_px.1.max(1.0);
-        let vp = self.view_proj(aspect);
-        let inv = vp.inverse().unwrap_or_else(Mat4::identity);
-        // two points in clip space
-        let ndc_x0 = (px.0 / size_px.0) * 2.0 - 1.0;
-        let ndc_y0 = 1.0 - (px.1 / size_px.1) * 2.0;
-        let p_near = Vec3::new(ndc_x0, ndc_y0, -0.9);
-        let p_far = Vec3::new(ndc_x0, ndc_y0, 0.9);
-        let a = inv.transform_point(p_near);
-        let b = inv.transform_point(p_far);
-        crate::math::Ray::new(a, b.sub(a))
+        let eye = self.eye();
+        let view = self.view();
+        let m = &view.m;
+        // basis in ROWS of the column-major view matrix
+        let right = Vec3::new(m[0], m[4], m[8]).normalized();
+        let up = Vec3::new(m[1], m[5], m[9]).normalized();
+        let fwd = Vec3::new(-m[2], -m[6], -m[10]).normalized();
+        let half_h = (self.fov_deg.to_radians() * 0.5).tan();
+        let ndc_x = (px.0 / size_px.0) * 2.0 - 1.0;
+        let ndc_y = 1.0 - (px.1 / size_px.1) * 2.0;
+        if self.ortho {
+            // orthographic: parallel ray through the shifted cursor point
+            let h = 2.0 * self.distance * half_h;
+            let w = h * aspect;
+            let origin = eye
+                .add(right.scale(ndc_x * w * 0.5))
+                .add(up.scale(ndc_y * h * 0.5));
+            crate::math::Ray::new(origin, fwd)
+        } else {
+            // perspective: direction through the image plane point
+            let dir = fwd
+                .add(right.scale(ndc_x * aspect * half_h))
+                .add(up.scale(ndc_y * half_h))
+                .normalized();
+            crate::math::Ray::new(eye, dir)
+        }
     }
 
     pub fn orbit(&mut self, dx: f32, dy: f32) {
@@ -122,8 +140,10 @@ impl Camera {
     pub fn pan(&mut self, dx: f32, dy: f32, viewport_h: f32) {
         let view = self.view();
         let m = &view.m;
-        let right = Vec3::new(m[0], m[1], m[2]);
-        let up = Vec3::new(m[4], m[5], m[6]);
+        // the view matrix stores the basis in ROWS (column-major layout):
+        // row0 = right, row1 = up, row2 = -forward
+        let right = Vec3::new(m[0], m[4], m[8]);
+        let up = Vec3::new(m[1], m[5], m[9]);
         // world units per screen point at the target distance
         let h = 2.0 * self.distance * (self.fov_deg.to_radians() * 0.5).tan();
         let scale = h / viewport_h.max(1.0);
@@ -139,32 +159,50 @@ impl Camera {
     }
 
     /// Zoom keeping the world point under `screen_pos` (viewport-local points)
-    /// fixed on screen — like SketchUp. Works for both projections.
+    /// fixed on screen — exactly like SketchUp.
+    ///
+    /// The orbit direction (azimuth/elevation) never changes while zooming,
+    /// so only the distance and the target move. Perspective: the new eye
+    /// lies on the same cursor ray, at distance/f from the anchor plane:
+    /// E' = P − (P − E)/f, T' = P − (P − T)/f (all three points stay
+    /// collinear with the cursor ray, so P stays exactly under the cursor).
+    /// Ortho: the eye and direction stay; the target offset scales by 1/f,
+    /// which scales the whole image about the cursor point.
     pub fn zoom_towards(&mut self, factor: f32, screen_pos: (f32, f32), size_px: (f32, f32)) {
-        let old_dist = self.distance;
-        // the point on the ray through the cursor at the target depth
+        let f = factor.max(1e-3);
         let ray = self.unproject_ray(screen_pos, size_px);
-        let t = old_dist.min(ray.dir.dot(self.target.sub(ray.origin)).max(0.01));
-        let anchor = ray.point_at(t);
-        self.zoom(factor);
-        // compensate: shift target so the anchor stays under the cursor
-        let new_ray = self.unproject_ray(screen_pos, size_px);
-        if let Some(new_anchor) = Self::closest_point_to_ray(&new_ray, anchor, old_dist / self.distance.max(1e-6)) {
-            self.target = self.target.add(anchor.sub(new_anchor));
+        let eye = self.eye();
+        let fwd = self.target.sub(eye).normalized();
+        let denom = ray.dir.dot(fwd);
+        if denom.abs() < 1e-6 {
+            self.zoom(f);
+            return;
         }
-    }
-
-    /// Scale a point along the camera forward direction so parallax is compensated.
-    fn closest_point_to_ray(ray: &crate::math::Ray, p: Vec3, depth_scale: f32) -> Option<Vec3> {
-        // project the anchor onto the new ray's depth plane, keeping its distance ratio
-        let t = p.sub(ray.origin).dot(ray.dir);
+        // anchor: cursor ray ∩ plane through the target ⟂ view direction
+        let t = self.target.sub(ray.origin).dot(fwd) / denom;
         if t <= 1e-6 {
-            return None;
+            self.zoom(f);
+            return;
         }
-        // approximate: keep the same screen offset by re-scaling around the ray
-        let closest = ray.point_at(t);
-        let off = p.sub(closest).scale(depth_scale.min(1.0));
-        Some(closest.add(off))
+        let anchor = ray.point_at(t);
+        if self.ortho {
+            // Ortho: the image scales about the screen position of the anchor.
+            // Keep the anchor's NDC offset from the target constant:
+            // target' = anchor - (anchor - target)/f, mirroring the
+            // perspective formula but about the parallel projection.
+            let new_target = anchor.sub(anchor.sub(self.target).scale(1.0 / f));
+            let dist = (self.distance / f).clamp(self.min_dist, self.max_dist);
+            self.target = new_target;
+            self.distance = dist;
+        } else {
+            let new_eye = anchor.sub(anchor.sub(eye).scale(1.0 / f));
+            let new_target = anchor.sub(anchor.sub(self.target).scale(1.0 / f));
+            let dist = new_eye.distance(new_target).clamp(self.min_dist, self.max_dist);
+            // orbit angles are unchanged by construction; keep them and only
+            // move the target (eye is derived from target+angles+distance)
+            self.target = new_target;
+            self.distance = dist;
+        }
     }
 
     pub fn fit_bbox(&mut self, bb: Option<(Vec3, Vec3)>) {

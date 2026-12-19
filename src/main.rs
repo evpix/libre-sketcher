@@ -4,6 +4,7 @@
 
 mod app;
 mod camera;
+mod icons;
 mod math;
 mod model;
 mod overlay;
@@ -15,11 +16,19 @@ mod ui;
 use eframe::egui;
 
 fn main() -> eframe::Result<()> {
+    let icon = crate::icons::app_icon_rgba().map(|(rgba, w, h)| {
+        egui::IconData {
+            rgba,
+            width: w,
+            height: h,
+        }
+    });
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1400.0, 900.0])
             .with_min_inner_size([800.0, 500.0])
-            .with_title("Libre Sketcher"),
+            .with_title("Libre Sketcher")
+            .with_icon(icon.unwrap_or_default()),
         renderer: eframe::Renderer::Glow,
         ..Default::default()
     };

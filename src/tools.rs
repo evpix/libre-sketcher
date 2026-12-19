@@ -36,6 +36,9 @@ pub enum ToolKind {
     Place,
     Offset,
     FollowMe,
+    Dimensions,
+    /// 3D text placeholder — opens a dialog in a future version
+    Text3D,
 }
 
 impl ToolKind {
@@ -61,6 +64,8 @@ impl ToolKind {
             ToolKind::Place => "Разместить компонент",
             ToolKind::Offset => "Смещение",
             ToolKind::FollowMe => "Следование по пути",
+            ToolKind::Dimensions => "Размеры",
+            ToolKind::Text3D => "Текст",
         }
     }
     pub fn hint(self) -> &'static str {
@@ -84,6 +89,8 @@ impl ToolKind {
             ToolKind::Place => "Выберите место для размещения компонента. Esc — отмена.",
             ToolKind::Offset => "Выберите грань или ребро для смещения.",
             ToolKind::FollowMe => "Выберите грань профиля, затем путь для выдавливания.",
+            ToolKind::Dimensions => "Выберите начальную и конечную точки размерной линии.",
+            ToolKind::Text3D => "Инструмент «Текст»: в разработке (см. TODO.md).",
         }
     }
     #[allow(dead_code)]
@@ -109,6 +116,8 @@ impl ToolKind {
             ToolKind::Place => Icon::Place,
             ToolKind::Offset => Icon::Offset,
             ToolKind::FollowMe => Icon::FollowMe,
+            ToolKind::Dimensions => Icon::Tape,
+            ToolKind::Text3D => Icon::Tape,
         }
     }
 }
@@ -128,6 +137,7 @@ pub struct ToolStates {
     pub tape: TapeState,
     pub offset: OffsetState,
     pub followme: FollowMeState,
+    pub dimension: DimensionState,
     pub press_pos: Option<egui::Pos2>,
 }
 
@@ -239,6 +249,14 @@ pub struct OffsetState {
 pub struct FollowMeState {
     /// profile face chosen first
     pub profile: Option<usize>,
+}
+
+#[derive(Default)]
+pub struct DimensionState {
+    /// first measured point
+    pub from: Option<Vec3>,
+    /// second point (placed, now dragging the offset)
+    pub to: Option<Vec3>,
 }
 
 // ---------------------------------------------------------------------------
@@ -385,6 +403,8 @@ impl App {
             ToolKind::Place => self.place_input(hover, pressed),
             ToolKind::Offset => self.offset_input(hover, pressed),
             ToolKind::FollowMe => self.followme_input(hover, pressed),
+            ToolKind::Dimensions => self.dimension_input(hover, pressed),
+            ToolKind::Text3D => {}
         }
     }
 
@@ -1564,6 +1584,50 @@ impl App {
         }
     }
 
+    // ------------------------------ Dimensions ---------------------------
+
+    /// Dimensions tool: click the start point, click the end point, then
+    /// click to place the offset of the dimension line (classic behavior).
+    fn dimension_input(&mut self, hover: &Inference, pressed: bool) {
+        let st = &mut self.states.dimension;
+        if st.from.is_none() {
+            if pressed {
+                st.from = Some(hover.pos);
+                self.set_status("Выберите конечную точку размерной линии.".into());
+            }
+            return;
+        }
+        if st.to.is_none() {
+            if pressed {
+                st.to = Some(hover.pos);
+                self.set_status("Разместите размерную линию.".into());
+            }
+            return;
+        }
+        if pressed {
+            // offset = cursor point projected perpendicular to the segment
+            let from = st.from.unwrap();
+            let to = st.to.unwrap();
+            let dir = to.sub(from);
+            let len = dir.length();
+            if len > 1e-6 {
+                let n = dir.cross(Vec3::Z).normalized();
+                let t = hover.pos.sub(from).dot(n);
+                let offset = n.scale(t);
+                self.push_undo();
+                self.dirty = true;
+                self.edit_ctx_mut().add_dimension(crate::model::Dimension {
+                    from,
+                    to,
+                    offset,
+                    tag: 0,
+                });
+                self.set_status("Размер добавлен.".into());
+            }
+            self.states.dimension = Default::default();
+        }
+    }
+
     fn commit_followme(&mut self, profile_fid: usize, path_eid: usize) {
         // collect the profile loop points
         let loops = {
@@ -1939,22 +2003,48 @@ mod tests {
     #[test]
     fn test_camera_zoom_towards_keeps_anchor() {
         use crate::camera::Camera;
-        let mut cam = Camera::default();
-        let size = (800.0, 600.0);
-        let sp = (400.0, 300.0); // center
-        let ray = cam.unproject_ray(sp, size);
-        let anchor = ray.point_at(cam.distance);
-        cam.zoom_towards(0.5, sp, size);
-        // target should move toward the anchor so it stays under the cursor
-        let ray2 = cam.unproject_ray(sp, size);
-        let t = anchor.sub(ray2.origin).dot(ray2.dir);
-        let reproj = ray2.point_at(t);
-        // anchor roughly stays under the cursor line (some tolerance for the approximation)
-        assert!(
-            ray2.origin.distance(anchor) > 0.0,
-            "sanity"
-        );
-        assert!((cam.distance - 10.0).abs() < 0.5, "dist {}", cam.distance);
-        assert!(reproj.distance(anchor) < 6.0, "reproj dist {}", reproj.distance(anchor));
+        // run over several cursors, factors, and both projections
+        for ortho in [false, true] {
+            for sp in [(400.0, 300.0), (173.0, 95.0), (655.0, 512.0)] {
+                for f in [0.5_f32, 0.8, 1.3, 2.0] {
+                    let mut cam = Camera::default();
+                    cam.ortho = ortho;
+                    let size = (800.0, 600.0);
+                    // anchor: world point under the cursor at the target plane
+                    let ray = cam.unproject_ray(sp, size);
+                    let fwd = cam.target.sub(cam.eye()).normalized();
+                    let t = cam.target.sub(ray.origin).dot(fwd) / ray.dir.dot(fwd);
+                    let anchor = ray.point_at(t);
+                    cam.zoom_towards(f, sp, size);
+                    // the anchor must still project to the same screen position
+                    let (sx, sy) = cam.project(anchor, size).expect("anchor in front");
+                    assert!(
+                        (sx - sp.0).abs() < 0.75 && (sy - sp.1).abs() < 0.75,
+                        "ortho={ortho} sp={sp:?} f={f}: projected ({sx:.2}, {sy:.2})"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_camera_project_unproject_roundtrip() {
+        use crate::camera::Camera;
+        let cam = Camera::default();
+        let size = (1024.0, 768.0);
+        for p in [
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(3.0, -2.0, 1.5),
+            Vec3::new(-7.0, 5.0, 2.0),
+        ] {
+            let (sx, sy) = cam.project(p, size).expect("in front");
+            let ray = cam.unproject_ray((sx, sy), size);
+            // the point must lie on the unprojected ray
+            let (d, _t) = crate::math::point_ray_distance(p, &ray);
+            assert!(d < 1e-3, "roundtrip dist {d} for {p:?}");
+        }
     }
 }
+
+
+
